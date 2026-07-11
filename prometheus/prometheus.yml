@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s # Fréquence de collecte des métriques
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Métrique sur Prometheus lui-même
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Métriques de ton infrastructure Redpanda
+  - job_name: 'redpanda'
+    static_configs:
+      - targets: ['redpanda_broker:9644'] # Port par défaut de l'admin API / metrics de Redpanda
+
+  # Métriques d'entraînement et d'inférence (si tu exposes un endpoint de métriques à l'avenir)
+  - job_name: 'dash_training'
+    static_configs:
+      - targets: ['model_training:5005']

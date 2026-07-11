@@ -1,0 +1,353 @@
+# --- EXTENSION COMMUNE AIRFLOW ---
+x-airflow-env: &airflow-env
+  env_file:
+  - .env
+
+services:
+
+  # --- COUCHE SEEDING & INITIALISATION ---
+  bootstrap:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.bootstrap
+    container_name: dash_bootstrap
+    restart: "no"
+    volumes:
+      - ./bootstrap:/app
+    command: python main_bootstrap.py
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda_broker:9092
+      POSTGRES_HOST: postgres
+      # ARANGO_HOST: http://arango:8529
+      MINIO_ENDPOINT: minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # arango:
+      #   condition: service_started
+      redpanda:
+        condition: service_started
+      minio:
+        condition: service_healthy
+
+  # --- COUCHE API INTERFACE ---
+  flask:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.flask
+    container_name: flask_app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./flask_app:/app
+      - ./storage:/app/storage
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda_broker:9092
+      POSTGRES_HOST: postgres
+      # ARANGO_HOST: http://arango:8529
+    command: python main_flask.py
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # arango:
+      #   condition: service_started
+      redpanda:
+        condition: service_started
+
+  # --- COUCHE TRAITEMENT TEMPS RÉEL ---
+  processing:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.processing
+    container_name: processing_service
+    restart: unless-stopped
+    command: python main_processing.py
+    volumes:
+      - ./processing:/app
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda_broker:9092
+      POSTGRES_HOST: postgres
+      # ARANGO_HOST: http://arango:8529'
+      MINIO_ENDPOINT: minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # arango:
+      #   condition: service_started
+      redpanda:
+        condition: service_started
+
+  # --- COUCHE BASES DE DONNÉES ---
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: postgres_db
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # arango:
+  #   image: arangodb:3.12.5
+  #   container_name: arango_db
+  #   restart: unless-stopped
+  #   environment:
+  #     ARANGO_ROOT_PASSWORD: ${ARANGO_ROOT_PASSWORD}
+  #   ports:
+  #     - "8529:8529"
+  #   volumes:
+  #     - arango_data:/var/lib/arangodb3
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio_server
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis_server
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- COUCHE BUS D'ÉVÉNEMENTS (REDPANDA) ---
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    container_name: redpanda_broker
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --set
+      - auto_create_topics_fields=true
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda_broker:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda
+
+  # --- COUCHE MONITORING ---
+# on utilise le node pour permettre a prometheus et grafana de communiquer
+  node_exporter:
+    image: prom/node-exporter:latest
+    container_name: dash_node_exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    command:
+      - '--path.rootfs=/host'
+    pid: host
+    volumes:
+      - '/:/host:ro,rslave'
+
+    # The Librarian: Stores time-series data
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: dash_prometheus
+    user: "1000:1000"
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./layers/prometheus:/etc/prometheus:ro
+      - ./storage/promtheus:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    depends_on:
+      - node_exporter
+
+    # The Architect: Visualizes the data
+  grafana:
+    image: grafana/grafana:10.0.0
+    container_name: dash_grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./storage/grafana:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    depends_on:
+      - prometheus
+
+
+  nvidia-dcgm-exporter:
+    image: nvidia/dcgm-exporter:3.3.5-3.4.1-ubuntu22.04 # <- Nouvelle version stable unifiée
+    container_name: nvidia_dcgm_exporter
+    restart: unless-stopped
+    ports:
+      - "9400:9400"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+              
+  # --- COUCHE ORCHESTRATION (AIRFLOW) ---
+  airflow_init:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    <<: *airflow-env
+    volumes:
+      - ./dags:/sources/dags:ro
+    command: bash -c "airflow db migrate"
+
+  airflow_webserver:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_web
+    hostname: airflow_web
+    restart: unless-stopped
+    depends_on:
+      - airflow_init
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__INTERNAL_API_URL: http://airflow_web:8080
+      AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+      AIRFLOW_SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      AIRFLOW_SIMPLE_AUTH_MANAGER_PASSWORDS: "admin:admin"
+      AIRFLOW__LOGGING__WORKER_LOG_SERVER_PORT: "8793"
+    volumes:
+      - ./dags:/sources/dags:ro
+      - ./storage/airflow/logs:/opt/airflow/logs
+    command: api-server
+
+  airflow_scheduler:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_scheduler
+    hostname: airflow_scheduler
+    restart: unless-stopped
+    depends_on:
+      - airflow_init
+    ports:
+      - "8793:8793"
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__INTERNAL_API_URL: http://airflow_web:8080
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow_web:8080/execution/
+      AIRFLOW__LOGGING__WORKER_LOG_SERVER_PORT: "8793"
+      AIRFLOW__LOGGING__HOSTNAME: airflow_scheduler
+    volumes:
+      - ./dags:/sources/dags:ro
+      - ./storage/airflow/logs:/opt/airflow/logs
+    command: scheduler
+
+  airflow_dag_processor:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_dag_processor
+    restart: unless-stopped
+    depends_on:
+      - airflow_init
+    <<: *airflow-env
+    volumes:
+      - ./dags:/sources/dags:ro
+    command: dag-processor
+
+
+  airflow_triggerer:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_triggerer
+    restart: unless-stopped
+    depends_on:
+      - airflow_init
+    <<: *airflow-env
+    volumes:
+      - ./dags:/sources/dags:ro
+    command: triggerer
+
+
+  airflow_execution_api:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
+    container_name: airflow_execution_api
+    hostname: airflow_execution_api
+    restart: unless-stopped
+    depends_on:
+      - airflow_init
+    ports:
+      - "9080:9080"
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__INTERNAL_API_URL: http://airflow_web:8080
+    volumes:
+      - ./dags:/sources/dags:ro
+      - ./storage/airflow/logs:/opt/airflow/logs
+    command: execution-api-server
+
+# --- VOLUMES NOMMÉS (PERSISTANTS) ---
+volumes:
+  postgres_data:
+  # arango_data:
+  minio_data:
+  redis_data:
+  redpanda_data:
+  prometheus_data:
+  grafana_data:
+  # training_data:
+  airflow_logs:
