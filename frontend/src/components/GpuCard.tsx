@@ -6,7 +6,8 @@ import type { GpuDevice } from '@/lib/types'
 const gb = (mb: number) => (Number(mb) / 1024).toFixed(1)
 
 // Carte d'un GPU : nom, noeud, utilisation, VRAM, temperature, capacite de calcul.
-export function GpuCard({ device }: { device: GpuDevice }) {
+// Effet de survol (soulevement + ombre) et apparition en fondu (cd-hover / cd-anim-up).
+export function GpuCard({ device, delay = 0 }: { device: GpuDevice; delay?: number }) {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
   const usedPct = device.total_memory_mb ? (device.used_memory_mb / device.total_memory_mb) * 100 : 0
@@ -14,7 +15,10 @@ export function GpuCard({ device }: { device: GpuDevice }) {
   const row = { display: 'flex', justifyContent: 'space-between', fontSize: 13, color: c.textMuted } as const
 
   return (
-    <div style={{ background: c.card, border: `1px solid ${c.border}`, borderRadius: 12, padding: 16 }}>
+    <div
+      className="cd-hover cd-anim-up"
+      style={{ animationDelay: `${delay}s`, background: c.card, border: `1px solid ${c.border}`, borderRadius: 12, padding: 16 }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
         <strong style={{ color: c.textPrimary, fontSize: 14 }}>{device.name}</strong>
         <span style={{ color: c.textMuted, fontSize: 12 }}>#{device.index} · {device.node_id}</span>

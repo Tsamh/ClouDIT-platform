@@ -5,43 +5,93 @@ body {
   transition: background 0.3s, color 0.3s;
 }
 
-/* ── Dark mode global ── */
+/* ==========================================================================
+   Animations d'apparition (glissement gauche / droite / haut) + effets hover.
+   ========================================================================== */
+
+@keyframes cd-in-left {
+  from { opacity: 0; transform: translateX(-30px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes cd-in-right {
+  from { opacity: 0; transform: translateX(30px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes cd-in-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.cd-anim-left  { animation: cd-in-left  0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.cd-anim-right { animation: cd-in-right 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.cd-anim-up    { animation: cd-in-up    0.5s  cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+
+/* Delais d'apparition en cascade (stagger). */
+.cd-d1 { animation-delay: 0.05s; }
+.cd-d2 { animation-delay: 0.11s; }
+.cd-d3 { animation-delay: 0.17s; }
+.cd-d4 { animation-delay: 0.23s; }
+.cd-d5 { animation-delay: 0.29s; }
+.cd-d6 { animation-delay: 0.35s; }
+
+/* Survol : leger soulevement + ombre (cartes). */
+.cd-hover {
+  transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+.cd-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+}
+
+/* Survol : boutons (leger soulevement + eclat). */
+.cd-btn {
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease, background 0.2s ease;
+}
+.cd-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.cd-btn:active { transform: translateY(0); filter: brightness(0.98); }
+
+/* Survol : lignes de tableau (fond translucide, neutre clair/sombre). */
+.cd-row { transition: background 0.15s ease; }
+.cd-row:hover td { background: rgba(120, 130, 150, 0.10); }
+
+/* Liens/elements avec transition douce. */
+.cd-link { transition: color 0.15s ease, opacity 0.15s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-anim-left, .cd-anim-right, .cd-anim-up { animation: none; }
+  .cd-hover:hover, .cd-btn:hover { transform: none; }
+}
+
+/* ── Dark mode global (page d'authentification) ── */
 html.dark .signup-body {
   background: linear-gradient(to right, #1a1a1a, #0d2a30);
 }
-
 html.dark .signup-container {
   background-color: #1c1e26;
   box-shadow: 0 5px 30px rgba(0,0,0,0.6);
 }
-
 html.dark .signup-container form {
   background-color: #1c1e26;
 }
-
 html.dark .signup-container h1 {
   color: #f0f4f8;
 }
-
 html.dark .signup-container span,
 html.dark .signup-container a {
   color: #9ca3af;
 }
-
 html.dark .signup-container input {
   background-color: #2a2d38;
   color: #f0f4f8;
 }
-
 html.dark .signup-container input::placeholder {
   color: #6b7280;
 }
-
 html.dark .signup-container .social-icons a {
   border-color: #374151;
   color: #9ca3af;
 }
-
 html.dark .signup-container .social-icons a:hover {
   background-color: #2a2d38;
 }

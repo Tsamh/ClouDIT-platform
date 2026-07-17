@@ -19,6 +19,7 @@ from application.use_cases.list_jobs import ListJobs
 from application.use_cases.login_user import LoginUser
 from application.use_cases.register_user import RegisterUser
 from application.use_cases.submit_job import SubmitJob
+from application.use_cases.workspace_service import WorkspaceService
 from composition.config import AppConfig
 from domain.services.job_policy import JobPolicy
 from infrastructure.gpu.cluster_scheduler import ClusterScheduler
@@ -66,8 +67,6 @@ class Container:
         )
 
     # ------------------------------------------------------------------ #
-    # Selection des implementations GPU en fonction de la configuration.
-    # ------------------------------------------------------------------ #
     def _build_registry(self):
         mode = self.config.gpu_registry_mode.lower()
 
@@ -85,7 +84,6 @@ class Container:
 
             return NvmlGpuRegistry(self.config.node_id)
 
-        # mode "auto" : essayer le GPU reel, retomber sur le simule si indisponible.
         try:
             from infrastructure.gpu.nvml_gpu_registry import NvmlGpuRegistry
 
@@ -103,9 +101,7 @@ class Container:
         logger.info("Ordonnanceur : SingleNodeScheduler (mono-noeud)")
         return SingleNodeScheduler(self._registry)
 
-    # ------------------------------------------------------------------ #
-    # Accesseurs sur les ports (pour l'authentification, le worker, ...).
-    # ------------------------------------------------------------------ #
+    # --- Accesseurs sur les ports ------------------------------------- #
     def user_repository(self):
         return self._user_repo
 
@@ -131,7 +127,6 @@ class Container:
         return self._artifacts
 
     def code_executor(self) -> DockerSandboxExecutor:
-        # Bac a sable Docker configure par l'environnement (image, limites, GPU...).
         return DockerSandboxExecutor(
             image=self.config.sandbox_image,
             network=self.config.sandbox_network,
@@ -143,9 +138,14 @@ class Container:
             workdir=self.config.sandbox_workdir,
         )
 
-    # ------------------------------------------------------------------ #
-    # Fabriques de use cases (objets legers, construits a la demande).
-    # ------------------------------------------------------------------ #
+    def workspace_service(self) -> WorkspaceService:
+        return WorkspaceService(
+            self._artifacts,
+            self.config.bucket_artifacts,
+            self.config.max_upload_mb * 1024 * 1024,
+        )
+
+    # --- Fabriques de use cases --------------------------------------- #
     def register_user(self) -> RegisterUser:
         return RegisterUser(self._user_repo, self._hasher)
 

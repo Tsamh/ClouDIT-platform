@@ -13,13 +13,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Pile scientifique de base + support des notebooks.
+# Pile scientifique de base + visualisation + support des notebooks.
 RUN pip install --no-cache-dir \
     numpy \
     pandas \
     scipy \
     scikit-learn \
     matplotlib \
+    seaborn \
     requests \
     nbconvert \
     ipython

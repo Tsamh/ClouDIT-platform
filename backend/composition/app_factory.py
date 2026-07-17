@@ -20,6 +20,7 @@ from interface.controllers.auth_controller import auth_bp
 from interface.controllers.gpu_controller import gpu_bp
 from interface.controllers.health_controller import health_bp
 from interface.controllers.job_controller import job_bp
+from interface.controllers.workspace_controller import workspace_bp
 from interface.http.error_handlers import register_error_handlers
 
 
@@ -32,9 +33,7 @@ def create_app(config: AppConfig | None = None):
     )
 
     app = Flask(__name__)
-    # Evite les redirections 308 sur /api/jobs vs /api/jobs/ (qui cassent le preflight CORS).
     app.url_map.strict_slashes = False
-    # Taille maximale des televersements (script + fichiers utilisateur).
     app.config["MAX_CONTENT_LENGTH"] = config.max_upload_mb * 1024 * 1024
 
     # --- Composition root : le container est attache a l'application ---
@@ -52,6 +51,7 @@ def create_app(config: AppConfig | None = None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(job_bp)
     app.register_blueprint(gpu_bp)
+    app.register_blueprint(workspace_bp)
 
     # --- Traduction des erreurs metier en reponses HTTP ---
     register_error_handlers(app)

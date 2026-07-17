@@ -83,7 +83,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
   const input = { width: '100%', padding: '9px 11px', borderRadius: 8, border: `1px solid ${c.border}`, background: c.bg, color: c.textPrimary, fontSize: 13 } as const
 
   return (
-    <div style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 14, padding: 24 }}>
+    <div className="cd-anim-up" style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 14, padding: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, color: c.textPrimary }}>
         <IcUpload size={20} />
         <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Nouveau calcul</h1>
@@ -102,13 +102,12 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
           onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files) addFiles(e.dataTransfer.files) }}
           style={{
             border: `2px dashed ${drag ? c.accent : c.border}`, borderRadius: 12, padding: '28px 16px',
-            textAlign: 'center', cursor: 'pointer', background: drag ? c.hoverBg : c.bg, transition: 'all 0.15s',
+            textAlign: 'center', cursor: 'pointer', background: drag ? c.hoverBg : c.bg,
+            transform: drag ? 'scale(1.01)' : 'none', transition: 'all 0.18s cubic-bezier(0.22,0.61,0.36,1)',
           }}
         >
           <div style={{ color: c.textMuted, display: 'flex', justifyContent: 'center', marginBottom: 8 }}><IcUpload size={26} /></div>
-          <p style={{ color: c.textPrimary, fontSize: 14, fontWeight: 600, margin: '0 0 4px' }}>
-            Glissez vos fichiers ici
-          </p>
+          <p style={{ color: c.textPrimary, fontSize: 14, fontWeight: 600, margin: '0 0 4px' }}>Glissez vos fichiers ici</p>
           <p style={{ color: c.textMuted, fontSize: 12, margin: 0 }}>ou cliquez pour parcourir (.py, .ipynb, donnees...)</p>
           <input
             ref={inputRef}
@@ -123,7 +122,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
         {files.length > 0 && (
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {files.map((f) => (
-              <div key={f.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: c.card, border: `1px solid ${c.border}`, borderRadius: 8 }}>
+              <div key={f.name} className="cd-anim-left" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: c.card, border: `1px solid ${c.border}`, borderRadius: 8 }}>
                 <span style={{ flex: 1, color: c.textPrimary, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {isScript(f.name) ? '▸ ' : ''}{f.name}
                 </span>
@@ -132,7 +131,9 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
                   type="button"
                   onClick={() => removeFile(f.name)}
                   title="Retirer"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: c.textMuted, fontSize: 16, lineHeight: 1, padding: 0, width: 20 }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: c.textMuted, fontSize: 16, lineHeight: 1, padding: 0, width: 20, transition: 'color 0.15s ease, transform 0.15s ease' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = '#e5615e'; e.currentTarget.style.transform = 'scale(1.2)' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = c.textMuted; e.currentTarget.style.transform = 'none' }}
                 >
                   &times;
                 </button>
@@ -162,6 +163,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
 
         <button
           type="submit"
+          className="cd-btn"
           disabled={loading}
           style={{
             marginTop: 18, width: '100%', padding: '11px 14px', borderRadius: 8, border: 'none',
