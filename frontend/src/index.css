@@ -5,6 +5,7 @@ body {
   transition: background 0.3s, color 0.3s;
 }
 
+<<<<<<< HEAD
 /* ==========================================================================
    Animations d'apparition (glissement gauche / droite / haut) + effets hover.
    ========================================================================== */
@@ -67,31 +68,66 @@ body {
 html.dark .signup-body {
   background: linear-gradient(to right, #1a1a1a, #0d2a30);
 }
+=======
+/* ── Dark mode global ── */
+html.dark .signup-body {
+  background: linear-gradient(to right, #1a1a1a, #0d2a30);
+}
+
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 html.dark .signup-container {
   background-color: #1c1e26;
   box-shadow: 0 5px 30px rgba(0,0,0,0.6);
 }
+<<<<<<< HEAD
 html.dark .signup-container form {
   background-color: #1c1e26;
 }
 html.dark .signup-container h1 {
   color: #f0f4f8;
 }
+=======
+
+html.dark .signup-container form {
+  background-color: #1c1e26;
+}
+
+html.dark .signup-container h1 {
+  color: #f0f4f8;
+}
+
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 html.dark .signup-container span,
 html.dark .signup-container a {
   color: #9ca3af;
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 html.dark .signup-container input {
   background-color: #2a2d38;
   color: #f0f4f8;
 }
+<<<<<<< HEAD
 html.dark .signup-container input::placeholder {
   color: #6b7280;
 }
+=======
+
+html.dark .signup-container input::placeholder {
+  color: #6b7280;
+}
+
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 html.dark .signup-container .social-icons a {
   border-color: #374151;
   color: #9ca3af;
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 html.dark .signup-container .social-icons a:hover {
   background-color: #2a2d38;
 }

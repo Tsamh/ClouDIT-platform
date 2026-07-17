@@ -19,7 +19,10 @@ from application.use_cases.list_jobs import ListJobs
 from application.use_cases.login_user import LoginUser
 from application.use_cases.register_user import RegisterUser
 from application.use_cases.submit_job import SubmitJob
+<<<<<<< HEAD
 from application.use_cases.workspace_service import WorkspaceService
+=======
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 from composition.config import AppConfig
 from domain.services.job_policy import JobPolicy
 from infrastructure.gpu.cluster_scheduler import ClusterScheduler
@@ -67,6 +70,11 @@ class Container:
         )
 
     # ------------------------------------------------------------------ #
+<<<<<<< HEAD
+=======
+    # Selection des implementations GPU en fonction de la configuration.
+    # ------------------------------------------------------------------ #
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def _build_registry(self):
         mode = self.config.gpu_registry_mode.lower()
 
@@ -84,6 +92,10 @@ class Container:
 
             return NvmlGpuRegistry(self.config.node_id)
 
+<<<<<<< HEAD
+=======
+        # mode "auto" : essayer le GPU reel, retomber sur le simule si indisponible.
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
         try:
             from infrastructure.gpu.nvml_gpu_registry import NvmlGpuRegistry
 
@@ -101,7 +113,13 @@ class Container:
         logger.info("Ordonnanceur : SingleNodeScheduler (mono-noeud)")
         return SingleNodeScheduler(self._registry)
 
+<<<<<<< HEAD
     # --- Accesseurs sur les ports ------------------------------------- #
+=======
+    # ------------------------------------------------------------------ #
+    # Accesseurs sur les ports (pour l'authentification, le worker, ...).
+    # ------------------------------------------------------------------ #
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def user_repository(self):
         return self._user_repo
 
@@ -127,6 +145,10 @@ class Container:
         return self._artifacts
 
     def code_executor(self) -> DockerSandboxExecutor:
+<<<<<<< HEAD
+=======
+        # Bac a sable Docker configure par l'environnement (image, limites, GPU...).
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
         return DockerSandboxExecutor(
             image=self.config.sandbox_image,
             network=self.config.sandbox_network,
@@ -138,6 +160,7 @@ class Container:
             workdir=self.config.sandbox_workdir,
         )
 
+<<<<<<< HEAD
     def workspace_service(self) -> WorkspaceService:
         return WorkspaceService(
             self._artifacts,
@@ -146,6 +169,11 @@ class Container:
         )
 
     # --- Fabriques de use cases --------------------------------------- #
+=======
+    # ------------------------------------------------------------------ #
+    # Fabriques de use cases (objets legers, construits a la demande).
+    # ------------------------------------------------------------------ #
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def register_user(self) -> RegisterUser:
         return RegisterUser(self._user_repo, self._hasher)
 

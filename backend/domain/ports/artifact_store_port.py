@@ -1,9 +1,17 @@
 """
+<<<<<<< HEAD
 Port (interface) : stockage objet des artefacts (code, datasets, resultats, modeles).
 
 Adaptateur concret : MinIO (compatible S3). Le cloisonnement par prefixe (un
 utilisateur / un job ne lit/ecrit que sous son propre prefixe) fait partie de la
 strategie d'isolation multi-tenant.
+=======
+Port (interface) : stockage objet des artefacts (datasets, code, resultats, modeles).
+
+Adaptateur concret : MinIO (compatible S3). Le cloisonnement par prefixe (un
+utilisateur / un job ne lit/ecrit que sous son propre prefixe) fait partie de la
+strategie d'isolation multi-tenant decrite dans le README.
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 """
 
 from abc import ABC, abstractmethod
@@ -23,6 +31,7 @@ class ArtifactStorePort(ABC):
 
     @abstractmethod
     def get_bytes(self, bucket: str, object_name: str) -> bytes:
+<<<<<<< HEAD
         """Recupere le contenu brut d'un objet (leve NotFoundError si absent)."""
         ...
 
@@ -33,6 +42,9 @@ class ArtifactStorePort(ABC):
     @abstractmethod
     def copy_object(self, bucket: str, source_object: str, dest_object: str) -> None:
         """Copie un objet a l'interieur du meme bucket (snapshot d'un workspace)."""
+=======
+        """Recupere le contenu brut d'un objet (utilise par le worker pour le workspace)."""
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
         ...
 
     @abstractmethod

@@ -14,4 +14,7 @@ dist/
 
 # Note : .env est fourni avec des valeurs de developpement pour un demarrage
 # immediat. En production, remplacez les secrets et ne versionnez pas vos secrets.
+<<<<<<< HEAD
 .env
+=======
+>>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
