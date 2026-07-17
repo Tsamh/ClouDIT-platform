@@ -1,0 +1,104 @@
+"""
+Controleur HTTP : jobs de calcul (/api/jobs).
+
+La soumission se fait en multipart : l'utilisateur televerse son script Python et
+ses fichiers. On les stocke sous un prefixe "workspace" unique dans l'object store,
+puis on cree un job de type "python_script" qui sera execute dans un conteneur isole
+par le worker. Le listing, la consultation et l'annulation restent en JSON.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from flask import Blueprint, current_app, jsonify, request
+from werkzeug.utils import secure_filename
+
+from domain.errors import ValidationError
+from interface.http.auth import current_user, require_auth
+
+job_bp = Blueprint("jobs", __name__, url_prefix="/api/jobs")
+
+
+def _safe_int(value, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+@job_bp.post("")
+@require_auth
+def submit_job():
+    container = current_app.container
+    config = container.config
+
+    files = request.files.getlist("files")
+    files = [f for f in files if f and f.filename]
+    if not files:
+        raise ValidationError("Au moins un fichier (votre script Python) est requis")
+
+    entrypoint = secure_filename((request.form.get("entrypoint") or "main.py").strip()) or "main.py"
+
+    # Stockage des fichiers sous un prefixe workspace unique (isolation par job).
+    workspace_id = uuid.uuid4().hex
+    prefix = f"workspaces/{workspace_id}"
+    bucket = config.bucket_artifacts
+    store = container.artifact_store()
+    store.ensure_bucket(bucket)
+
+    stored_names: list[str] = []
+    for uploaded in files:
+        name = secure_filename(uploaded.filename)
+        if not name:
+            continue
+        store.put_bytes(bucket, f"{prefix}/{name}", uploaded.read())
+        stored_names.append(name)
+
+    if entrypoint not in stored_names:
+        raise ValidationError(
+            f"Le point d'entree '{entrypoint}' ne figure pas parmi les fichiers televerses"
+        )
+
+    resource_request = {
+        "gpu_count": _safe_int(request.form.get("gpu_count"), 1),
+        "min_vram_mb": _safe_int(request.form.get("min_vram_mb"), 0),
+        "max_runtime_seconds": _safe_int(
+            request.form.get("max_runtime_seconds"), config.max_runtime_seconds
+        ),
+    }
+    params = {
+        "entrypoint": entrypoint,
+        "bucket": bucket,
+        "workspace": prefix,
+        "files": stored_names,
+    }
+
+    job = container.submit_job().execute(
+        owner_id=current_user().id,
+        job_type="python_script",
+        params=params,
+        resource_request=resource_request,
+    )
+    return jsonify(job.to_dict()), 201
+
+
+@job_bp.get("")
+@require_auth
+def list_jobs():
+    jobs = current_app.container.list_jobs().execute(current_user())
+    return jsonify([job.to_dict() for job in jobs])
+
+
+@job_bp.get("/<job_id>")
+@require_auth
+def get_job(job_id: str):
+    job = current_app.container.get_job().execute(current_user(), job_id)
+    return jsonify(job.to_dict())
+
+
+@job_bp.post("/<job_id>/cancel")
+@require_auth
+def cancel_job(job_id: str):
+    job = current_app.container.cancel_job().execute(current_user(), job_id)
+    return jsonify(job.to_dict())

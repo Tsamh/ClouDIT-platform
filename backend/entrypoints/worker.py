@@ -1,0 +1,175 @@
+"""
+Point d'entree : worker de calcul (conteneur "worker").
+
+Boucle :
+  1. consommer un identifiant de job dans la file `jobs.submitted` ;
+  2. demander un placement GPU a l'ordonnanceur (SchedulerPort) ;
+  3. telecharger le workspace de l'utilisateur (script + fichiers) depuis MinIO ;
+  4. executer le script dans un CONTENEUR ISOLE dedie (DockerSandboxExecutor) ;
+  5. renvoyer le resultat (stdout/stderr/code de sortie) et le statut, en base et
+     en temps reel.
+
+Mise a l'echelle multi-GPU : un worker par GPU, tous dans le meme groupe de
+consommateurs ; Redpanda repartit les jobs automatiquement.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import tempfile
+
+from composition.config import AppConfig
+from composition.container import Container
+from domain.events import (
+    EVENT_CANCELED,
+    EVENT_FAILED,
+    EVENT_PROGRESS,
+    EVENT_RUNNING,
+    EVENT_SCHEDULED,
+    EVENT_SUCCEEDED,
+    TOPIC_JOB_EVENTS,
+    TOPIC_JOB_SUBMITTED,
+    make_job_event,
+)
+from domain.value_objects.job_status import JobStatus
+from infrastructure.messaging.redpanda_consumer import RedpandaConsumer
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("cloudit.worker")
+
+
+class Worker:
+    def __init__(self, config: AppConfig) -> None:
+        self.config = config
+        self.container = Container(config)
+        self.jobs = self.container.job_repository()
+        self.scheduler = self.container.scheduler()
+        self.events = self.container.event_publisher()
+        self.store = self.container.artifact_store()
+        self.executor = self.container.code_executor()
+        self.consumer = RedpandaConsumer(
+            config.kafka_bootstrap, group_id="workers", topics=[TOPIC_JOB_SUBMITTED]
+        )
+
+    def run(self) -> None:
+        logger.info("Worker demarre (noeud=%s, sandbox=%s)", self.config.node_id, self.config.sandbox_image)
+        try:
+            while True:
+                message = self.consumer.poll(1.0)
+                if message and message.get("payload"):
+                    job_id = message["payload"].get("job_id")
+                    if job_id:
+                        self._process(job_id)
+                    self.consumer.commit()
+        except KeyboardInterrupt:
+            logger.info("Arret du worker demande")
+        finally:
+            self.consumer.close()
+
+    def _process(self, job_id: str) -> None:
+        job = self.jobs.get(job_id)
+        if job is None:
+            logger.warning("Job %s introuvable, ignore", job_id)
+            return
+        if job.status.is_terminal:
+            logger.info("Job %s deja '%s', ignore", job_id, job.status.value)
+            return
+
+        workspace_dir = None
+        try:
+            # 1. Placement GPU.
+            placement = self.scheduler.schedule(job.resource_request)
+            job.mark_scheduled(placement)
+            self.jobs.update(job)
+            self.events.publish(
+                TOPIC_JOB_EVENTS,
+                make_job_event(job, EVENT_SCHEDULED, f"Placement GPU {placement.cuda_visible_devices}"),
+            )
+
+            # 2. Passage en RUNNING.
+            job.mark_running()
+            self.jobs.update(job)
+            self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_RUNNING, "Preparation du conteneur"))
+
+            # 3. Telechargement du workspace utilisateur.
+            workspace_dir = self._download_workspace(job)
+            entrypoint = job.spec.params.get("entrypoint", "main.py")
+            job.update_progress(10)
+            self.jobs.update(job)
+            self.events.publish(
+                TOPIC_JOB_EVENTS, make_job_event(job, EVENT_PROGRESS, "Execution dans le conteneur isole")
+            )
+
+            # 4. Execution dans le bac a sable.
+            result = self.executor.run(
+                workspace_dir=workspace_dir,
+                entrypoint=entrypoint,
+                placement=placement,
+                max_runtime_seconds=job.resource_request.max_runtime_seconds,
+                should_cancel=lambda: self._is_canceled(job_id),
+            )
+
+            # 5. Interpretation du resultat.
+            if result.get("canceled"):
+                logger.info("Job %s annule pendant l'execution", job_id)
+                refreshed = self.jobs.get(job_id)
+                if refreshed:
+                    self.events.publish(TOPIC_JOB_EVENTS, make_job_event(refreshed, EVENT_CANCELED, "Annule"))
+                return
+
+            job.result = result  # on conserve toujours la sortie, succes ou echec
+            if result.get("timed_out"):
+                job.mark_failed(f"Temps d'execution depasse ({job.resource_request.max_runtime_seconds}s)")
+                self.jobs.update(job)
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Delai depasse"))
+            elif result.get("exit_code") == 0:
+                job.mark_succeeded(result)
+                self.jobs.update(job)
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_SUCCEEDED, "Termine avec succes"))
+            else:
+                job.mark_failed(f"Le script s'est termine avec le code {result.get('exit_code')}")
+                self.jobs.update(job)
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Echec d'execution"))
+            logger.info("Job %s traite (code=%s)", job_id, result.get("exit_code"))
+
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Echec du traitement du job %s", job_id)
+            refreshed = self.jobs.get(job_id)
+            if refreshed and not refreshed.status.is_terminal:
+                refreshed.mark_failed(str(exc))
+                self.jobs.update(refreshed)
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(refreshed, EVENT_FAILED, str(exc)))
+        finally:
+            if workspace_dir:
+                shutil.rmtree(workspace_dir, ignore_errors=True)
+
+    def _download_workspace(self, job) -> str:
+        """Recopie les fichiers du workspace (MinIO) dans un dossier temporaire local."""
+        params = job.spec.params
+        bucket = params.get("bucket", self.config.bucket_artifacts)
+        prefix = params["workspace"]
+        temp_dir = tempfile.mkdtemp(prefix="cloudit_job_")
+        for object_name in self.store.list_objects(bucket, prefix):
+            relative = object_name[len(prefix):].lstrip("/")
+            if not relative:
+                continue
+            data = self.store.get_bytes(bucket, object_name)
+            destination = os.path.join(temp_dir, relative)
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with open(destination, "wb") as handle:
+                handle.write(data)
+        return temp_dir
+
+    def _is_canceled(self, job_id: str) -> bool:
+        current = self.jobs.get(job_id)
+        return current is not None and current.status == JobStatus.CANCELED
+
+
+def main() -> None:
+    Worker(AppConfig()).run()
+
+
+if __name__ == "__main__":
+    main()
