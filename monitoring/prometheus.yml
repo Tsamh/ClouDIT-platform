@@ -1,0 +1,19 @@
+# Configuration Prometheus (profil "monitoring").
+# Collecte les metriques systeme (node-exporter) et GPU (dcgm-exporter NVIDIA).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  # Metriques GPU (utilisation, VRAM, temperature) exposees par DCGM.
+  # Ces memes signaux alimentent l'ordonnancement et la comptabilite par utilisateur.
+  - job_name: 'gpu-dcgm'
+    static_configs:
+      - targets: ['dcgm-exporter:9400']
