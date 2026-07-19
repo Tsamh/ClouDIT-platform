@@ -5,12 +5,12 @@ import { IcUpload } from '@/components/icons'
 import api from '@/lib/api'
 import type { Job } from '@/lib/types'
 
-// Un fichier "script" est un .py ou un .ipynb (point d'entree possible).
+// Un fichier "script" est un .py ou un .ipynb (point d'entrée possible).
 const isScript = (name: string) => /\.(py|ipynb)$/i.test(name)
 const fmtSize = (bytes: number) => (bytes < 1024 ? `${bytes} o` : `${(bytes / 1024).toFixed(1)} Ko`)
 
 // Panneau "Nouveau calcul" : glisser-deposer des fichiers, retrait individuel,
-// support .py et .ipynb, choix du point d'entree. Les fichiers partent en multipart.
+// support .py et .ipynb, choix du point d'entrée. Les fichiers partent en multipart.
 export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }) {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
@@ -55,7 +55,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
       return
     }
     if (!entrypoint) {
-      setError("Choisissez le point d'entree.")
+      setError("Choisissez le point d'entrée.")
       return
     }
     const fd = new FormData()
@@ -85,8 +85,8 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
         <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Nouveau calcul</h1>
       </div>
       <p style={{ color: c.textMuted, fontSize: 13, margin: '0 0 12px', lineHeight: 1.5 }}>
-        Glissez-deposez votre script Python (.py) ou notebook (.ipynb) et vos fichiers ;
-        ils seront executes dans un conteneur isole sur le GPU.
+        Glissez-déposez votre script Python (.py) ou notebook (.ipynb) et vos fichiers ;
+        ils seront exécutés dans un conteneur isolé sur le GPU.
       </p>
 
       <form onSubmit={submit}>
@@ -104,7 +104,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
         >
           <div style={{ color: c.textMuted, display: 'flex', justifyContent: 'center', marginBottom: 8 }}><IcUpload size={26} /></div>
           <p style={{ color: c.textPrimary, fontSize: 14, fontWeight: 600, margin: '0 0 4px' }}>Glissez vos fichiers ici</p>
-          <p style={{ color: c.textMuted, fontSize: 12, margin: 0 }}>ou cliquez pour parcourir (.py, .ipynb, donnees...)</p>
+          <p style={{ color: c.textMuted, fontSize: 12, margin: 0 }}>ou cliquez pour parcourir (.py, .ipynb, données...)</p>
           <input
             ref={inputRef}
             type="file"
@@ -138,7 +138,7 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
           </div>
         )}
 
-        <label style={label}>Point d'entree (script a executer)</label>
+        <label style={label}>Point d'entrée (script a executer)</label>
         <select value={entrypoint} onChange={(e) => setEntrypoint(e.target.value)} style={input}>
           {scripts.length === 0 && <option value="">Aucun script .py / .ipynb</option>}
           {scripts.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}

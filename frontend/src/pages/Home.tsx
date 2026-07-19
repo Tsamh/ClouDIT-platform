@@ -30,7 +30,7 @@ export function Home() {
           <div className="cd-home-icon"><IcUpload size={40} /></div>
           <h2>Charger des fichiers</h2>
           <p>
-            Televersez votre script Python ou notebook avec vos donnees, et lancez
+            Téléversez votre script Python ou notebook avec vos donnees, et lancez
             le calcul sur le GPU en quelques clics.
           </p>
           <span className="cd-home-go">Nouveau calcul &rarr;</span>
@@ -44,8 +44,8 @@ export function Home() {
           <div className="cd-home-icon"><IcCode size={40} /></div>
           <h2>Coder</h2>
           <p>
-            Ecrivez et editez votre code directement dans le navigateur, puis
-            executez-le sur le GPU avec un suivi en temps reel.
+            Écrivez et éditez votre code directement dans le navigateur, puis
+            exécutez-le sur le GPU avec un suivi en temps réel.
           </p>
           <span className="cd-home-go">Ouvrir l'editeur &rarr;</span>
         </div>

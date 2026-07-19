@@ -101,8 +101,8 @@ class JobPolicy:
         quota = self.execution_quota(recent_timestamps, now, limit_override)
         if quota["remaining"] <= 0:
             error = QuotaExceededError(
-                f"Limite de {quota['limit']} executions par 24h atteinte. "
-                "Patientez avant de relancer une execution."
+                f"Limite de {quota['limit']} exécutions par 24h atteinte. "
+                "Patientez avant de relancer une exécution."
             )
             error.extra = {
                 "limit": quota["limit"],

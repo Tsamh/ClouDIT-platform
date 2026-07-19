@@ -8,6 +8,7 @@ import { FileExplorer } from '@/components/code/FileExplorer'
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { NotebookView } from '@/components/code/NotebookView'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
+import { JobOutputs } from '@/components/JobOutputs'
 import { ProgressBar } from '@/components/ProgressBar'
 import { IcSave, IcPlay, IcDownload } from '@/components/icons'
 import {
@@ -77,16 +78,27 @@ export function CodeWorkspace() {
       refresh()
       open(name)
     } catch (e: any) {
-      setError(e.response?.data?.message || 'Creation impossible')
+      setError(e.response?.data?.message || 'Création impossible')
     }
   }
 
-  const upload = async (list: File[]) => {
+  const upload = async (list: File[], subdir?: string) => {
     try {
-      await wsUpload(list)
+      await wsUpload(list, subdir)
       refresh()
     } catch (e: any) {
-      setError(e.response?.data?.message || 'Televersement impossible')
+      setError(e.response?.data?.message || 'Téléversement impossible')
+    }
+  }
+
+  const removeMany = async (paths: string[]) => {
+    try {
+      await Promise.all(paths.map((path) => wsDeleteFile(path)))
+      if (selected && paths.includes(selected)) { setSelected(null); setContent(''); setBinary(false) }
+      refresh()
+    } catch {
+      setError('Suppression impossible')
+      refresh()
     }
   }
 
@@ -100,15 +112,18 @@ export function CodeWorkspace() {
     }
   }
 
-  const run = async (entrypoint: string) => {
+  // `freshText` : contenu a enregistrer AVANT l'execution (editeur ou notebook),
+  // pour que toute modification faite dans l'interface soit prise en compte.
+  const run = async (entrypoint: string, freshText?: string) => {
     setError(null)
     setRunning(true)
     // On efface le resultat precedent tout de suite : pas d'ancienne sortie affichee.
     setRunJob(null)
     try {
-      // On enregistre d'abord le fichier ouvert s'il est modifie (meme si ce n'est pas
-      // le point d'entree) : l'execution reflete toujours la derniere version du code.
-      if (dirty && selected && !binary) {
+      if (freshText != null) {
+        await wsWriteFile(entrypoint, freshText)
+        if (selected === entrypoint) { setContent(freshText); setDirty(false) }
+      } else if (dirty && selected && !binary) {
         await wsWriteFile(selected, content)
         setDirty(false)
       }
@@ -120,7 +135,7 @@ export function CodeWorkspace() {
         outputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 120)
     } catch (e: any) {
-      setError(e.response?.data?.message || 'Execution impossible')
+      setError(e.response?.data?.message || 'Exécution impossible')
     } finally {
       setRunning(false)
     }
@@ -130,13 +145,13 @@ export function CodeWorkspace() {
 
   const editorArea = () => {
     if (!selected) {
-      return <div style={{ color: c.textMuted, fontSize: 14, padding: 40, textAlign: 'center' }}>Selectionnez un fichier a gauche, ou creez-en un pour commencer.</div>
+      return <div style={{ color: c.textMuted, fontSize: 14, padding: 40, textAlign: 'center' }}>Sélectionnez un fichier à gauche, ou créez-en un pour commencer.</div>
     }
     if (binary) {
       return (
         <div style={{ padding: 24 }}>
-          <p style={{ color: c.textPrimary, fontSize: 14, marginBottom: 12 }}>Fichier binaire (non editable) : <strong>{selected}</strong></p>
-          <button className="cd-btn" style={{ ...toolBtn, background: c.sidebar }} onClick={() => wsDownload(selected)}><IcDownload size={15} /> Telecharger</button>
+          <p style={{ color: c.textPrimary, fontSize: 14, marginBottom: 12 }}>Fichier binaire (non éditable) : <strong>{selected}</strong></p>
+          <button className="cd-btn" style={{ ...toolBtn, background: c.sidebar }} onClick={() => wsDownload(selected)}><IcDownload size={15} /> Télécharger</button>
         </div>
       )
     }
@@ -148,7 +163,7 @@ export function CodeWorkspace() {
           saving={saving}
           running={running}
           onSave={(text) => saveText(selected, text)}
-          onRun={() => run(selected)}
+          onRun={(text) => run(selected, text)}
         />
       )
     }
@@ -157,10 +172,10 @@ export function CodeWorkspace() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
           <span style={{ color: c.textPrimary, fontSize: 13, fontWeight: 600, flex: 1 }}>{selected}{dirty ? ' *' : ''}</span>
           <button className="cd-btn cd-btn-pop" style={toolBtn} onClick={() => saveText(selected, content)} disabled={saving}><IcSave size={15} /> {saving ? '...' : 'Enregistrer'}</button>
-          <button className="cd-btn" style={toolBtn} onClick={() => wsDownload(selected)}><IcDownload size={15} /> Telecharger</button>
+          <button className="cd-btn" style={toolBtn} onClick={() => wsDownload(selected)}><IcDownload size={15} /> Télécharger</button>
           {isScript(selected) && (
             <button className="cd-btn cd-btn-pop" style={{ ...toolBtn, background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', border: 'none' }} onClick={() => run(selected)} disabled={running}>
-              <IcPlay size={15} /> {running ? 'Lancement...' : 'Executer'}
+              <IcPlay size={15} /> {running ? 'Lancement...' : 'Exécuter'}
             </button>
           )}
         </div>
@@ -173,7 +188,7 @@ export function CodeWorkspace() {
     <div className="cd-page">
       <h1 className="cd-anim-left" style={{ color: c.textPrimary, fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Code</h1>
       <p className="cd-anim-left cd-d1" style={{ color: c.textMuted, fontSize: 13, margin: '0 0 18px' }}>
-        Votre espace de travail persistant : editez du code, des notebooks (.ipynb) et vos datasets, puis executez sur le GPU.
+        Votre espace de travail persistant : éditez du code, des notebooks (.ipynb) et vos datasets, puis exécutez sur le GPU.
       </p>
 
       {error && <p style={{ color: '#e5615e', fontSize: 13, marginBottom: 12 }}>{error}</p>}
@@ -186,6 +201,7 @@ export function CodeWorkspace() {
             loading={loading}
             onSelect={open}
             onDelete={remove}
+            onDeleteMany={removeMany}
             onNew={createFile}
             onUpload={upload}
             onRefresh={refresh}
@@ -201,10 +217,10 @@ export function CodeWorkspace() {
       {runJob && (
         <div ref={outputRef} className="cd-anim-up" style={{ marginTop: 18, scrollMarginTop: 16, background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, padding: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-            <strong style={{ color: c.textPrimary, fontSize: 14 }}>Execution</strong>
+            <strong style={{ color: c.textPrimary, fontSize: 14 }}>Exécution</strong>
             <JobStatusBadge status={runJob.status} />
             <div style={{ flex: 1 }} />
-            <button className="cd-btn" style={{ ...toolBtn, background: c.card }} onClick={() => navigate(`/jobs/${runJob.id}`)}>Voir le detail</button>
+            <button className="cd-btn" style={{ ...toolBtn, background: c.card }} onClick={() => navigate(`/jobs/${runJob.id}`)}>Voir le détail</button>
           </div>
           <ProgressBar value={runJob.progress} />
           {runJob.result?.stdout != null && (
@@ -216,6 +232,7 @@ export function CodeWorkspace() {
           {runJob.result?.stderr ? (
             <pre style={{ marginTop: 8, background: c.card, border: '1px solid #e5615e', borderRadius: 8, padding: 12, fontSize: 12, color: '#e5615e', whiteSpace: 'pre-wrap', overflowX: 'auto', maxHeight: 200 }}>{runJob.result.stderr}</pre>
           ) : null}
+          <JobOutputs job={runJob} />
         </div>
       )}
     </div>

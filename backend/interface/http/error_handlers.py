@@ -55,7 +55,7 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(405)
     def handle_method_not_allowed(_error):
-        return jsonify({"error": "MethodNotAllowed", "message": "Methode non autorisee"}), 405
+        return jsonify({"error": "MethodNotAllowed", "message": "Méthode non autorisée"}), 405
 
     @app.errorhandler(Exception)
     def handle_unexpected(error: Exception):

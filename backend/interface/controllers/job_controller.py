@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 from werkzeug.utils import secure_filename
 
-from domain.errors import ValidationError
+from domain.errors import NotFoundError, ValidationError
+from domain.services.workspace_path import validate_relative_path
 from interface.http.auth import current_user, require_auth
 
 job_bp = Blueprint("jobs", __name__, url_prefix="/api/jobs")
@@ -57,7 +58,7 @@ def submit_job():
 
     if entrypoint not in stored_names:
         raise ValidationError(
-            f"Le point d'entree '{entrypoint}' ne figure pas parmi les fichiers televerses"
+            f"Le point d'entrée '{entrypoint}' ne figure pas parmi les fichiers téléversés"
         )
 
     resource_request = {
@@ -111,6 +112,37 @@ def cancel_job(job_id: str):
     return jsonify(job.to_dict())
 
 
+@job_bp.get("/<job_id>/outputs")
+@require_auth
+def list_outputs(job_id: str):
+    """Fichiers generes par l'execution (noms relatifs)."""
+    job = current_app.container.get_job().execute(current_user(), job_id)
+    outputs = (job.result or {}).get("outputs") or []
+    return jsonify(outputs)
+
+
+@job_bp.get("/<job_id>/outputs/<path:name>")
+@require_auth
+def download_output(job_id: str, name: str):
+    """Telechargement (ou lecture brute avec ?raw=1) d'un fichier genere."""
+    job = current_app.container.get_job().execute(current_user(), job_id)
+    rel = validate_relative_path(name)
+    outputs = (job.result or {}).get("outputs") or []
+    if rel not in outputs:
+        raise NotFoundError("Fichier généré introuvable")
+    bucket = job.spec.params.get("bucket", current_app.container.config.bucket_artifacts)
+    prefix = job.spec.params.get("workspace", "")
+    data = current_app.container.artifact_store().get_bytes(bucket, f"{prefix}/outputs/{rel}")
+    if request.args.get("raw"):
+        return Response(data, mimetype="application/octet-stream")
+    filename = rel.split("/")[-1]
+    return Response(
+        data,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        mimetype="application/octet-stream",
+    )
+
+
 @job_bp.delete("/<job_id>")
 @require_auth
 def delete_job(job_id: str):
@@ -125,7 +157,7 @@ def delete_jobs():
     body = request.get_json(silent=True) or {}
     ids = body.get("ids")
     if not isinstance(ids, list) or not ids:
-        raise ValidationError("Fournissez la liste 'ids' des executions a supprimer")
+        raise ValidationError("Fournissez la liste 'ids' des exécutions à supprimer")
     use_case = current_app.container.delete_job()
     deleted: list[str] = []
     for job_id in ids:

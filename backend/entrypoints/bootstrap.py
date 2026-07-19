@@ -1,5 +1,5 @@
 """
-Point d'entree : initialisation du systeme (conteneur "bootstrap", one-shot).
+Point d'entrée : initialisation du systeme (conteneur "bootstrap", one-shot).
 
 Responsabilites (idempotentes : rejouables sans effet de bord) :
   1. attendre puis creer la base PostgreSQL applicative si besoin ;
@@ -103,6 +103,18 @@ CREATE TABLE IF NOT EXISTS execution_log (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_execlog_owner_created ON execution_log(owner_id, created_at DESC);
+
+-- Notifications par e-mail de fin d'execution (opt-in, desactive par defaut).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_email BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Codes de reinitialisation de mot de passe (haches, expiration courte).
+CREATE TABLE IF NOT EXISTS password_resets (
+    user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash  TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- Limites personnalisees par utilisateur (fixees par l'admin). Absence de ligne
 -- ou valeur NULL = defaut de la plateforme (dynamique pour RAM/CPU).

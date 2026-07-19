@@ -12,7 +12,7 @@ import type { AdminDefaults, AdminUser, RunningJob, UserLimits } from '@/lib/typ
 const EMPTY: UserLimits = { max_executions_per_day: null, memory_mb: null, cpus: null }
 
 // Page d'administration : liste des inscrits (recherche), limites par utilisateur
-// (executions/24h, RAM, CPU — vide = defaut dynamique), application a tous,
+// (executions/24h, RAM, CPU — vide = défaut dynamique), application a tous,
 // retour aux defauts, et executions en cours.
 export function AdminPanel() {
   const { theme } = useTheme()
@@ -58,7 +58,7 @@ export function AdminPanel() {
   }
 
   const resetAll = async () => {
-    if (!window.confirm('Remettre les limites par defaut pour tout le monde ?')) return
+    if (!window.confirm('Remettre les limites par défaut pour tout le monde ?')) return
     await adminResetLimits().catch(() => {})
     loadUsers(); loadLive()
   }
@@ -73,7 +73,7 @@ export function AdminPanel() {
   const limitBadge = (u: AdminUser) => {
     const l = u.limits
     if (!l || (l.max_executions_per_day == null && l.memory_mb == null && l.cpus == null)) {
-      return <span style={{ color: c.textMuted }}>defaut</span>
+      return <span style={{ color: c.textMuted }}>défaut</span>
     }
     const parts = []
     if (l.max_executions_per_day != null) parts.push(`${l.max_executions_per_day} exec/24h`)
@@ -89,14 +89,14 @@ export function AdminPanel() {
       {/* Defauts dynamiques */}
       {defaults && (
         <div className="cd-anim-right" style={{ ...card, padding: 16, marginBottom: 18 }}>
-          <p style={{ color: c.textPrimary, fontSize: 13, fontWeight: 700, margin: '0 0 6px' }}>Ressources par defaut (dynamiques)</p>
+          <p style={{ color: c.textPrimary, fontSize: 13, fontWeight: 700, margin: '0 0 6px' }}>Ressources par défaut (dynamiques)</p>
           <p style={{ color: c.textMuted, fontSize: 12.5, margin: 0, lineHeight: 1.6 }}>
             Machine : {Math.round(defaults.total_memory_mb / 1024)} Go de RAM, {defaults.total_cpus} CPU ·
-            utilisateurs avec execution en cours : {defaults.active_users}.
-            Un utilisateur sans limite personnalisee recoit actuellement
+            utilisateurs avec exécution en cours : {defaults.active_users}.
+            Un utilisateur sans limite personnalisee reçoit actuellement
             <strong style={{ color: c.textPrimary }}> {Math.round(defaults.memory_mb_default / 1024 * 10) / 10} Go de RAM</strong> et
             <strong style={{ color: c.textPrimary }}> {defaults.cpus_default} CPU</strong> par execution,
-            avec <strong style={{ color: c.textPrimary }}>{defaults.max_executions_default} executions / 24h</strong>.
+            avec <strong style={{ color: c.textPrimary }}>{defaults.max_executions_default} exécutions / 24h</strong>.
           </p>
         </div>
       )}
@@ -105,7 +105,7 @@ export function AdminPanel() {
       <div className="cd-anim-left" style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
         <h2 style={{ color: c.textPrimary, fontSize: 15, fontWeight: 600, margin: 0, flex: '1 1 auto' }}>Utilisateurs ({users.length})</h2>
         <button className="cd-btn" style={btn} onClick={() => { setForm(EMPTY); setEditing('all'); setMessage(null) }}>Pour tous</button>
-        <button className="cd-btn" style={{ ...btn, color: '#e5615e', borderColor: '#e5615e' }} onClick={resetAll}>Par defaut</button>
+        <button className="cd-btn" style={{ ...btn, color: '#e5615e', borderColor: '#e5615e' }} onClick={resetAll}>Par défaut</button>
       </div>
 
       <input
@@ -135,21 +135,21 @@ export function AdminPanel() {
                 <td style={{ ...td, color: c.accent }}>Configurer</td>
               </tr>
             ))}
-            {users.length === 0 && <tr><td style={{ ...td, color: c.textMuted }} colSpan={6}>Aucun utilisateur trouve.</td></tr>}
+            {users.length === 0 && <tr><td style={{ ...td, color: c.textMuted }} colSpan={6}>Aucun utilisateur trouvé.</td></tr>}
           </tbody>
         </table>
       </div>
 
-      {/* Executions en cours */}
+      {/* Exécutions en cours */}
       <h2 className="cd-anim-left" style={{ color: c.textPrimary, fontSize: 15, fontWeight: 600, margin: '0 0 12px' }}>
-        Executions en cours ({running.length})
+        Exécutions en cours ({running.length})
       </h2>
       <div className="cd-anim-right cd-table-wrap" style={{ ...card, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
           <thead>
             <tr>
               <th style={th}>Utilisateur</th><th style={th}>Script</th><th style={th}>Statut</th>
-              <th style={th}>Progression</th><th style={th}>Lancee</th>
+              <th style={th}>Progression</th><th style={th}>Lancée</th>
             </tr>
           </thead>
           <tbody>
@@ -162,7 +162,7 @@ export function AdminPanel() {
                 <td style={{ ...td, color: c.textMuted }}>{formatDate(j.created_at)}</td>
               </tr>
             ))}
-            {running.length === 0 && <tr><td style={{ ...td, color: c.textMuted }} colSpan={5}>Aucune execution en cours.</td></tr>}
+            {running.length === 0 && <tr><td style={{ ...td, color: c.textMuted }} colSpan={5}>Aucune exécution en cours.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -182,22 +182,22 @@ export function AdminPanel() {
               {editing === 'all' ? 'Limites pour tous les utilisateurs' : `Limites de ${editing.username}`}
             </h3>
             <p style={{ color: c.textMuted, fontSize: 12.5, margin: '0 0 8px', lineHeight: 1.5 }}>
-              Laissez un champ vide pour utiliser la valeur par defaut
+              Laissez un champ vide pour utiliser la valeur par défaut
               {defaults ? ` (actuellement ${defaults.max_executions_default} exec/24h, ${defaults.memory_mb_default} Mo, ${defaults.cpus_default} CPU — dynamique)` : ''}.
             </p>
 
             <label style={label}>Executions par 24h</label>
-            <input type="number" min={1} style={input} placeholder={defaults ? `defaut : ${defaults.max_executions_default}` : 'defaut'}
+            <input type="number" min={1} style={input} placeholder={defaults ? `défaut : ${defaults.max_executions_default}` : 'défaut'}
               value={form.max_executions_per_day ?? ''}
               onChange={(e) => setForm({ ...form, max_executions_per_day: e.target.value === '' ? null : Number(e.target.value) })} />
 
-            <label style={label}>RAM par execution (Mo)</label>
-            <input type="number" min={256} style={input} placeholder={defaults ? `defaut : ${defaults.memory_mb_default} (dynamique)` : 'defaut'}
+            <label style={label}>RAM par exécution (Mo)</label>
+            <input type="number" min={256} style={input} placeholder={defaults ? `défaut : ${defaults.memory_mb_default} (dynamique)` : 'défaut'}
               value={form.memory_mb ?? ''}
               onChange={(e) => setForm({ ...form, memory_mb: e.target.value === '' ? null : Number(e.target.value) })} />
 
-            <label style={label}>CPU par execution</label>
-            <input type="number" min={0.5} step={0.5} style={input} placeholder={defaults ? `defaut : ${defaults.cpus_default} (equilibre selon la RAM)` : 'defaut'}
+            <label style={label}>CPU par exécution</label>
+            <input type="number" min={0.5} step={0.5} style={input} placeholder={defaults ? `défaut : ${defaults.cpus_default} (équilibré selon la RAM)` : 'défaut'}
               value={form.cpus ?? ''}
               onChange={(e) => setForm({ ...form, cpus: e.target.value === '' ? null : Number(e.target.value) })} />
 

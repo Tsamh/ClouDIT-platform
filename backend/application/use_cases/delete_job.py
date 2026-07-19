@@ -25,7 +25,7 @@ class DeleteJob:
         if job is None:
             raise NotFoundError("Job introuvable")
         if not requester.is_admin and job.owner_id != requester.id:
-            raise AuthorizationError("Acces refuse a ce job")
+            raise AuthorizationError("Accès refusé à ce job")
 
         # Job encore actif : annulation cooperative avant suppression.
         if not job.status.is_terminal:
@@ -34,7 +34,7 @@ class DeleteJob:
                 self.jobs.update(job)
                 self.events.publish(
                     TOPIC_JOB_EVENTS,
-                    make_job_event(job, EVENT_CANCELED, "Annule avant suppression"),
+                    make_job_event(job, EVENT_CANCELED, "Annulé avant suppression"),
                 )
             except Exception:  # noqa: BLE001 - deja termine entre-temps
                 pass

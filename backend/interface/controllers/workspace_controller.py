@@ -59,7 +59,7 @@ def write_file():
 def upload():
     files = [f for f in request.files.getlist("files") if f and f.filename]
     if not files:
-        raise ValidationError("Aucun fichier a televerser")
+        raise ValidationError("Aucun fichier à téléverser")
     subdir = (request.form.get("path") or "").strip().strip("/")
     svc = _svc()
     stored = []
@@ -99,7 +99,7 @@ def run():
     body = request.get_json(silent=True) or {}
     entrypoint = validate_relative_path(str(body.get("entrypoint") or ""))
     if not entrypoint.lower().endswith((".py", ".ipynb")):
-        raise ValidationError("Le point d'entree doit etre un fichier .py ou .ipynb")
+        raise ValidationError("Le point d'entrée doit être un fichier .py ou .ipynb")
 
     container = current_app.container
     config = container.config
@@ -107,7 +107,7 @@ def run():
     # Instantane du workspace vers un prefixe de job ephemere (isolation).
     job_prefix, files = container.workspace_service().snapshot(current_user())
     if entrypoint not in files:
-        raise ValidationError("Le point d'entree ne figure pas dans l'espace de travail")
+        raise ValidationError("Le point d'entrée ne figure pas dans l'espace de travail")
 
     params = {
         "entrypoint": entrypoint,

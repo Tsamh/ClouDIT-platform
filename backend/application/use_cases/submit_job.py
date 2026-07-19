@@ -80,5 +80,5 @@ class SubmitJob:
         self.queue.enqueue(job.id)
 
         # Evenement de suivi (relaye au navigateur via Socket.IO).
-        self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_QUEUED, "Job mis en file"))
+        self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_QUEUED, "Job mis en file d'attente"))
         return job

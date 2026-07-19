@@ -58,7 +58,7 @@ def require_admin(view):
     def wrapper(*args, **kwargs):
         user = _load_user_from_request()
         if not user.is_admin:
-            raise AuthorizationError("Action reservee aux administrateurs")
+            raise AuthorizationError("Action réservée aux administrateurs")
         g.current_user = user
         return view(*args, **kwargs)
 
