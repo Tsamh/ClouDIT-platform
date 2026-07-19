@@ -13,6 +13,21 @@ from domain.entities.gpu_device import GpuDevice
 from domain.ports.gpu_registry_port import GpuRegistryPort
 
 
+def _system_memory_mb() -> tuple[int, int]:
+    """(total, utilise) de la RAM systeme, en Mo (memoire unifiee sur Jetson)."""
+    try:
+        info: dict[str, int] = {}
+        with open("/proc/meminfo", encoding="ascii") as handle:
+            for line in handle:
+                key, _, rest = line.partition(":")
+                info[key.strip()] = int(rest.strip().split()[0])  # valeurs en kB
+        total = info.get("MemTotal", 0) // 1024
+        available = info.get("MemAvailable", 0) // 1024
+        return total, max(0, total - available)
+    except Exception:  # noqa: BLE001 - dernier recours : valeurs neutres
+        return 0, 0
+
+
 class NvmlGpuRegistry(GpuRegistryPort):
     def __init__(self, node_id: str) -> None:
         # Import local : ne charger pynvml que si cet adaptateur est reellement choisi.
@@ -30,10 +45,18 @@ class NvmlGpuRegistry(GpuRegistryPort):
 
         for index in range(count):
             handle = nvml.nvmlDeviceGetHandleByIndex(index)
-            mem = nvml.nvmlDeviceGetMemoryInfo(handle)
 
             # Certaines metriques peuvent ne pas etre exposees selon le materiel :
             # on les protege individuellement pour ne jamais casser l'inventaire.
+            # Sur Jetson (Thor), la memoire GPU est UNIFIEE avec la RAM systeme et
+            # nvmlDeviceGetMemoryInfo renvoie "Not Supported" : on lit alors la
+            # memoire systeme (qui est celle accessible au GPU).
+            try:
+                mem = nvml.nvmlDeviceGetMemoryInfo(handle)
+                total_mb = int(mem.total // (1024 * 1024))
+                used_mb = int(mem.used // (1024 * 1024))
+            except nvml.NVMLError:
+                total_mb, used_mb = _system_memory_mb()
             try:
                 utilization = float(nvml.nvmlDeviceGetUtilizationRates(handle).gpu)
             except nvml.NVMLError:
@@ -59,8 +82,8 @@ class NvmlGpuRegistry(GpuRegistryPort):
                     index=index,
                     node_id=self._node_id,
                     name=name,
-                    total_memory_mb=int(mem.total // (1024 * 1024)),
-                    used_memory_mb=int(mem.used // (1024 * 1024)),
+                    total_memory_mb=total_mb,
+                    used_memory_mb=used_mb,
                     utilization_percent=utilization,
                     temperature_c=temperature,
                     compute_capability=capability,
