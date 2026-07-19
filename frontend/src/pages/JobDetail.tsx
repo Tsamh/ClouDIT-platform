@@ -53,8 +53,8 @@ export function JobDetail() {
     }
   }
 
-  if (error) return <div style={{ padding: 28 }}><p style={{ color: '#e5615e' }}>{error}</p></div>
-  if (!job) return <div style={{ padding: 28, color: c.textMuted }}>Chargement...</div>
+  if (error) return <div className="cd-page"><p style={{ color: '#e5615e' }}>{error}</p></div>
+  if (!job) return <div className="cd-page" style={{ color: c.textMuted }}>Chargement...</div>
 
   const isTerminal = TERMINAL.includes(job.status)
   const result = job.result || {}
@@ -63,7 +63,7 @@ export function JobDetail() {
   const pre = { background: c.card, border: `1px solid ${c.border}`, borderRadius: 8, padding: 12, overflowX: 'auto', fontSize: 13, color: c.textPrimary, whiteSpace: 'pre-wrap' } as const
 
   return (
-    <div style={{ padding: 28 }}>
+    <div className="cd-page">
       {/* Bouton retour a gauche, au-dessus du titre */}
       <button
         className="cd-btn"

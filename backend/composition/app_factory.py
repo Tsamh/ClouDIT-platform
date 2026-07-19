@@ -16,6 +16,7 @@ from flask_cors import CORS
 from composition.config import AppConfig
 from composition.container import Container
 from composition.socketio_bridge import create_socketio, register_socket_handlers
+from interface.controllers.admin_controller import admin_bp
 from interface.controllers.auth_controller import auth_bp
 from interface.controllers.gpu_controller import gpu_bp
 from interface.controllers.health_controller import health_bp
@@ -52,6 +53,7 @@ def create_app(config: AppConfig | None = None):
     app.register_blueprint(job_bp)
     app.register_blueprint(gpu_bp)
     app.register_blueprint(workspace_bp)
+    app.register_blueprint(admin_bp)
 
     # --- Traduction des erreurs metier en reponses HTTP ---
     register_error_handlers(app)

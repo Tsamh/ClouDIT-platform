@@ -60,7 +60,12 @@ class JobPolicy:
     # ------------------------------------------------------------------ #
     # Quota d'executions : fenetre glissante de 24h + pause obligatoire.
     # ------------------------------------------------------------------ #
-    def execution_quota(self, recent_timestamps: list[datetime], now: datetime | None = None) -> dict:
+    def execution_quota(
+        self,
+        recent_timestamps: list[datetime],
+        now: datetime | None = None,
+        limit_override: int | None = None,
+    ) -> dict:
         """Calcule l'etat du quota a partir des horodatages d'executions recentes.
 
         Regle : au plus `max_executions_per_day` executions sur les dernieres 24h.
@@ -73,7 +78,7 @@ class JobPolicy:
             (t for t in recent_timestamps if (now - t) < timedelta(hours=24)),
             reverse=True,
         )
-        limit = self.max_executions_per_day
+        limit = limit_override if limit_override is not None else self.max_executions_per_day
         used = len(window)
         retry_at = None
         if used >= limit and limit > 0:
@@ -87,8 +92,13 @@ class JobPolicy:
             "retry_at": retry_at,
         }
 
-    def validate_execution_rate(self, recent_timestamps: list[datetime], now: datetime | None = None) -> None:
-        quota = self.execution_quota(recent_timestamps, now)
+    def validate_execution_rate(
+        self,
+        recent_timestamps: list[datetime],
+        now: datetime | None = None,
+        limit_override: int | None = None,
+    ) -> None:
+        quota = self.execution_quota(recent_timestamps, now, limit_override)
         if quota["remaining"] <= 0:
             error = QuotaExceededError(
                 f"Limite de {quota['limit']} executions par 24h atteinte. "

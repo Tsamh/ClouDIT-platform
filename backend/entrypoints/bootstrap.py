@@ -103,6 +103,16 @@ CREATE TABLE IF NOT EXISTS execution_log (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_execlog_owner_created ON execution_log(owner_id, created_at DESC);
+
+-- Limites personnalisees par utilisateur (fixees par l'admin). Absence de ligne
+-- ou valeur NULL = defaut de la plateforme (dynamique pour RAM/CPU).
+CREATE TABLE IF NOT EXISTS user_limits (
+    user_id                TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    max_executions_per_day INTEGER,
+    memory_mb              INTEGER,
+    cpus                   DOUBLE PRECISION,
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 

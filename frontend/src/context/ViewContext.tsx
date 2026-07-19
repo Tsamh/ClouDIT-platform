@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 // Section active. La sidebar change cette valeur ; le tableau de bord n'affiche
 // que la section correspondante (une seule a la fois).
-export type Section = 'new' | 'code' | 'dashboard' | 'executions' | 'gpu'
+export type Section = 'home' | 'new' | 'code' | 'dashboard' | 'executions' | 'gpu' | 'admin'
 
 interface ViewContextValue {
   section: Section

@@ -89,6 +89,66 @@ body {
 /* Liens/elements avec transition douce. */
 .cd-link { transition: color 0.15s ease, opacity 0.15s ease; }
 
+/* Boutons avec effet "pop" au survol (Executer / Enregistrer dans Code). */
+.cd-btn-pop { transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease, box-shadow 0.18s ease; }
+.cd-btn-pop:hover {
+  transform: translateY(-2px) scale(1.06);
+  filter: brightness(1.1);
+  box-shadow: 0 6px 18px rgba(1, 71, 83, 0.35);
+}
+.cd-btn-pop:active { transform: scale(0.97); }
+
+/* Conteneur de page : marge interieure adaptative. */
+.cd-page { padding: 28px; }
+
+/* Tableaux : defilement horizontal sur petits ecrans. */
+.cd-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Accueil (clic sur le logo) : deux volets. */
+.cd-home {
+  display: flex;
+  gap: 22px;
+  max-width: 920px;
+  margin: 0 auto;
+}
+.cd-home-card {
+  flex: 1;
+  border-radius: 18px;
+  padding: 46px 30px;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.25s ease;
+}
+.cd-home-card:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 22px 48px rgba(1, 71, 83, 0.4);
+}
+.cd-home-card h2 { font-size: 20px; font-weight: 800; margin: 14px 0 10px; }
+.cd-home-card p { font-size: 13.5px; line-height: 1.65; margin: 0 0 18px; opacity: 0.92; }
+.cd-home-icon {
+  width: 76px; height: 76px; margin: 0 auto; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+}
+.cd-home-card:hover .cd-home-icon { transform: scale(1.12) rotate(-6deg); background: rgba(255, 255, 255, 0.24); }
+.cd-home-go {
+  display: inline-block; font-size: 13px; font-weight: 700;
+  padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.cd-home-card:hover .cd-home-go { background: rgba(255, 255, 255, 0.3); transform: translateX(4px); }
+
+/* ── Responsive telephone ── */
+@media (max-width: 860px) {
+  .cd-page { padding: 14px; }
+  .cd-home { flex-direction: column; gap: 14px; }
+  .cd-home-card { padding: 32px 22px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cd-anim-left, .cd-anim-right, .cd-anim-up { animation: none; }
   .cd-hover:hover, .cd-btn:hover { transform: none; }

@@ -28,3 +28,8 @@ class UserRepositoryPort(ABC):
     @abstractmethod
     def get_by_username(self, username: str) -> User | None:
         ...
+
+    @abstractmethod
+    def list_all(self) -> list[User]:
+        """Tous les utilisateurs (administration)."""
+        ...

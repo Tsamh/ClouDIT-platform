@@ -24,6 +24,7 @@ from domain.ports.event_publisher_port import EventPublisherPort
 from domain.ports.execution_log_port import ExecutionLogPort
 from domain.ports.job_queue_port import JobQueuePort
 from domain.ports.job_repository_port import JobRepositoryPort
+from domain.ports.user_limits_port import UserLimitsPort
 from domain.services.job_policy import JobPolicy
 from domain.value_objects.job_spec import JobSpec
 from domain.value_objects.resource_request import ResourceRequest
@@ -37,12 +38,14 @@ class SubmitJob:
         policy: JobPolicy,
         events: EventPublisherPort,
         exec_log: ExecutionLogPort,
+        user_limits: UserLimitsPort,
     ) -> None:
         self.jobs = jobs
         self.queue = queue
         self.policy = policy
         self.events = events
         self.exec_log = exec_log
+        self.user_limits = user_limits
 
     def execute(
         self,
@@ -61,7 +64,8 @@ class SubmitJob:
         # Quota d'executions : fenetre glissante de 24h + pause obligatoire.
         now = datetime.now(timezone.utc)
         recent = self.exec_log.timestamps_since(owner_id, now - timedelta(hours=24))
-        self.policy.validate_execution_rate(recent, now)
+        custom = self.user_limits.get(owner_id) or {}
+        self.policy.validate_execution_rate(recent, now, custom.get("max_executions_per_day"))
 
         job = ComputeJob(
             id=str(uuid.uuid4()),
