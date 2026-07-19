@@ -8,6 +8,8 @@ import { GpuCard } from '@/components/GpuCard'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
 import { UploadPanel } from '@/components/UploadPanel'
 import { CodeWorkspace } from '@/pages/CodeWorkspace'
+import { Home } from '@/pages/Home'
+import { AdminPanel } from '@/pages/AdminPanel'
 import { createSocket } from '@/lib/socket'
 import { formatDate, formatDuration } from '@/lib/format'
 import { deleteJobs } from '@/lib/jobsApi'
@@ -90,8 +92,8 @@ export function Dashboard() {
     const selecting = selectable && selectMode
     const cols = selecting ? 7 : 6
     return (
-      <div className="cd-anim-right" style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="cd-anim-right cd-table-wrap" style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
           <thead>
             <tr>
               {selecting && (
@@ -146,29 +148,32 @@ export function Dashboard() {
   }
 
   if (section === 'code') return <CodeWorkspace />
+  if (section === 'home') return <Home />
 
   return (
-    <div style={{ padding: 28 }}>
+    <div className="cd-page">
+      {section === 'admin' && <AdminPanel />}
+
       {section === 'new' && (
-        <div className="cd-anim-up" style={{ maxWidth: 680, margin: '0 auto' }}>
+        <div className="cd-anim-left" style={{ maxWidth: 680, margin: '0 auto' }}>
           <UploadPanel onSubmitted={(job) => { setJobs((p) => [job, ...p]); navigate(`/jobs/${job.id}`) }} />
         </div>
       )}
 
       {section === 'dashboard' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>Tableau de bord</h1>
-          <h2 className="cd-anim-up cd-d1" style={h2}>Etat des GPU</h2>
+          <h1 className="cd-anim-left" style={h1}>Tableau de bord</h1>
+          <h2 className="cd-anim-left cd-d1" style={h2}>Etat des GPU</h2>
           {gpuGrid}
-          <h2 className="cd-anim-up cd-d2" style={{ ...h2, marginTop: 28 }}>Mes executions</h2>
+          <h2 className="cd-anim-right cd-d2" style={{ ...h2, marginTop: 28 }}>Mes executions</h2>
           {jobsTable()}
         </div>
       )}
 
       {section === 'executions' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>Mes executions</h1>
-          <div className="cd-anim-up cd-d1" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+          <h1 className="cd-anim-left" style={h1}>Mes executions</h1>
+          <div className="cd-anim-right cd-d1" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
             <button
               className="cd-btn"
               onClick={() => setSection('dashboard')}
@@ -217,7 +222,7 @@ export function Dashboard() {
 
       {section === 'gpu' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>GPU</h1>
+          <h1 className="cd-anim-left" style={h1}>GPU</h1>
           {gpuGrid}
         </div>
       )}

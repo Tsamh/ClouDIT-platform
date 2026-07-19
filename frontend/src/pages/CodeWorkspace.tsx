@@ -103,9 +103,15 @@ export function CodeWorkspace() {
   const run = async (entrypoint: string) => {
     setError(null)
     setRunning(true)
+    // On efface le resultat precedent tout de suite : pas d'ancienne sortie affichee.
+    setRunJob(null)
     try {
-      // On enregistre d'abord le fichier courant si modifie, pour executer la derniere version.
-      if (dirty && selected === entrypoint && !binary) await wsWriteFile(entrypoint, content)
+      // On enregistre d'abord le fichier ouvert s'il est modifie (meme si ce n'est pas
+      // le point d'entree) : l'execution reflete toujours la derniere version du code.
+      if (dirty && selected && !binary) {
+        await wsWriteFile(selected, content)
+        setDirty(false)
+      }
       const job = await wsRun(entrypoint)
       setRunJob(job)
       refreshQuota()
@@ -150,10 +156,10 @@ export function CodeWorkspace() {
       <div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
           <span style={{ color: c.textPrimary, fontSize: 13, fontWeight: 600, flex: 1 }}>{selected}{dirty ? ' *' : ''}</span>
-          <button className="cd-btn" style={toolBtn} onClick={() => saveText(selected, content)} disabled={saving}><IcSave size={15} /> {saving ? '...' : 'Enregistrer'}</button>
+          <button className="cd-btn cd-btn-pop" style={toolBtn} onClick={() => saveText(selected, content)} disabled={saving}><IcSave size={15} /> {saving ? '...' : 'Enregistrer'}</button>
           <button className="cd-btn" style={toolBtn} onClick={() => wsDownload(selected)}><IcDownload size={15} /> Telecharger</button>
           {isScript(selected) && (
-            <button className="cd-btn" style={{ ...toolBtn, background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', border: 'none' }} onClick={() => run(selected)} disabled={running}>
+            <button className="cd-btn cd-btn-pop" style={{ ...toolBtn, background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', border: 'none' }} onClick={() => run(selected)} disabled={running}>
               <IcPlay size={15} /> {running ? 'Lancement...' : 'Executer'}
             </button>
           )}
@@ -164,9 +170,9 @@ export function CodeWorkspace() {
   }
 
   return (
-    <div style={{ padding: 28 }}>
-      <h1 style={{ color: c.textPrimary, fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Code</h1>
-      <p style={{ color: c.textMuted, fontSize: 13, margin: '0 0 18px' }}>
+    <div className="cd-page">
+      <h1 className="cd-anim-left" style={{ color: c.textPrimary, fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Code</h1>
+      <p className="cd-anim-left cd-d1" style={{ color: c.textMuted, fontSize: 13, margin: '0 0 18px' }}>
         Votre espace de travail persistant : editez du code, des notebooks (.ipynb) et vos datasets, puis executez sur le GPU.
       </p>
 

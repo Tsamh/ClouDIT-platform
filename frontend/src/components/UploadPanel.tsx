@@ -18,8 +18,6 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
 
   const [files, setFiles] = useState<File[]>([])
   const [entrypoint, setEntrypoint] = useState('')
-  const [gpuCount, setGpuCount] = useState(1)
-  const [maxRuntime, setMaxRuntime] = useState(600)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [drag, setDrag] = useState(false)
@@ -63,8 +61,6 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
     const fd = new FormData()
     files.forEach((f) => fd.append('files', f))
     fd.append('entrypoint', entrypoint)
-    fd.append('gpu_count', String(gpuCount))
-    fd.append('max_runtime_seconds', String(maxRuntime))
 
     setLoading(true)
     try {
@@ -147,17 +143,6 @@ export function UploadPanel({ onSubmitted }: { onSubmitted: (job: Job) => void }
           {scripts.length === 0 && <option value="">Aucun script .py / .ipynb</option>}
           {scripts.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
         </select>
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <label style={label}>GPU</label>
-            <input type="number" min={1} value={gpuCount} onChange={(e) => setGpuCount(Number(e.target.value))} style={input} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={label}>Duree max (s)</label>
-            <input type="number" min={1} value={maxRuntime} onChange={(e) => setMaxRuntime(Number(e.target.value))} style={input} />
-          </div>
-        </div>
 
         {error && <p style={{ color: '#e5615e', fontSize: 12, marginTop: 12, marginBottom: 0 }}>{error}</p>}
 

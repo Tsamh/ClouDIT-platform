@@ -36,6 +36,30 @@ from domain.events import (
 from domain.value_objects.job_status import JobStatus
 from infrastructure.messaging.redpanda_consumer import RedpandaConsumer
 
+
+def _system_total_memory_mb() -> int:
+    try:
+        with open("/proc/meminfo", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("MemTotal"):
+                    return int(line.split()[1]) // 1024
+    except Exception:  # noqa: BLE001
+        pass
+    return 0
+
+
+def _exit_code_message(code: int) -> str:
+    """Traduit le code de sortie du script en message comprehensible."""
+    if code == 137:
+        return "Le script a ete arrete : memoire depassee ou arret force (code 137)"
+    if code == 139:
+        return "Le script a plante : acces memoire invalide (segmentation fault, code 139)"
+    if code == 2:
+        return "Il y a une erreur dans le code : Python n'a pas pu lancer le script (code 2)"
+    if code < 0 or code > 128:
+        return f"Le script a ete interrompu par un signal systeme (code {code})"
+    return f"Il y a une erreur dans le code (le script s'est termine avec le code {code})"
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("cloudit.worker")
 
@@ -49,6 +73,7 @@ class Worker:
         self.events = self.container.event_publisher()
         self.store = self.container.artifact_store()
         self.executor = self.container.code_executor()
+        self.user_limits = self.container.user_limits()
         self.consumer = RedpandaConsumer(
             config.kafka_bootstrap, group_id="workers", topics=[TOPIC_JOB_SUBMITTED]
         )
@@ -102,13 +127,18 @@ class Worker:
                 TOPIC_JOB_EVENTS, make_job_event(job, EVENT_PROGRESS, "Execution dans le conteneur isole")
             )
 
-            # 4. Execution dans le bac a sable.
+            # 4. Execution dans le bac a sable, avec les ressources de l'utilisateur :
+            # limites fixees par l'admin, sinon defaut dynamique (machine partagee
+            # equitablement entre les utilisateurs ayant une execution en cours).
+            memory_mb, cpus = self._resources_for(job.owner_id)
             result = self.executor.run(
                 workspace_dir=workspace_dir,
                 entrypoint=entrypoint,
                 placement=placement,
                 max_runtime_seconds=job.resource_request.max_runtime_seconds,
                 should_cancel=lambda: self._is_canceled(job_id),
+                memory_mb=memory_mb,
+                cpus=cpus,
             )
 
             # 5. Interpretation du resultat.
@@ -129,7 +159,7 @@ class Worker:
                 self.jobs.update(job)
                 self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_SUCCEEDED, "Termine avec succes"))
             else:
-                job.mark_failed(f"Le script s'est termine avec le code {result.get('exit_code')}")
+                job.mark_failed(_exit_code_message(int(result.get("exit_code", -1))))
                 self.jobs.update(job)
                 self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Echec d'execution"))
             logger.info("Job %s traite (code=%s)", job_id, result.get("exit_code"))
@@ -144,6 +174,28 @@ class Worker:
         finally:
             if workspace_dir:
                 shutil.rmtree(workspace_dir, ignore_errors=True)
+
+    def _resources_for(self, owner_id: str) -> tuple[int | None, float | None]:
+        """(memoire Mo, cpus) pour ce job : limites admin ou defauts dynamiques."""
+        import os as _os
+
+        custom = {}
+        try:
+            custom = self.user_limits.get(owner_id) or {}
+        except Exception:  # noqa: BLE001 - jamais bloquer une execution pour ca
+            pass
+        active_users = 1
+        try:
+            active_users = max(1, self.jobs.count_users_with_active_jobs())
+        except Exception:  # noqa: BLE001
+            pass
+        total_mb = _system_total_memory_mb()
+        total_cpus = _os.cpu_count() or 1
+        memory = custom.get("memory_mb") or max(
+            self.config.sandbox_memory_mb, int(total_mb * 0.8) // active_users if total_mb else 0
+        )
+        cpus = custom.get("cpus") or max(self.config.sandbox_cpus, round(total_cpus / active_users, 2))
+        return int(memory) if memory else None, float(cpus) if cpus else None
 
     def _download_workspace(self, job) -> str:
         """Recopie les fichiers du workspace (MinIO) dans un dossier temporaire local."""

@@ -91,6 +91,8 @@ class DockerSandboxExecutor(CodeExecutorPort):
         placement: Placement,
         max_runtime_seconds: int,
         should_cancel: Callable[[], bool],
+        memory_mb: int | None = None,
+        cpus: float | None = None,
     ) -> dict:
         import docker
 
@@ -114,8 +116,8 @@ class DockerSandboxExecutor(CodeExecutorPort):
             runtime="nvidia" if self._gpu else None,
             working_dir=self._workdir,
             network_mode=self._network,
-            mem_limit=f"{self._memory_mb}m",
-            nano_cpus=int(self._cpus * 1_000_000_000),
+            mem_limit=f"{memory_mb or self._memory_mb}m",
+            nano_cpus=int((cpus or self._cpus) * 1_000_000_000),
             pids_limit=self._pids_limit,
             cap_drop=["ALL"],
             security_opt=["no-new-privileges:true"],
