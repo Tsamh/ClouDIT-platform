@@ -11,6 +11,7 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<User>
   register: (email: string, username: string, password: string) => Promise<User>
   logout: () => void
+  updateUser: (u: User) => void
 }
 
 const AuthContext = createContext<AuthContextValue>(null as unknown as AuthContextValue)
@@ -47,8 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('cloudit_user')
   }, [])
 
+  const updateUser = useCallback((u: User) => {
+    setUser(u)
+    localStorage.setItem('cloudit_user', JSON.stringify(u))
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ token, user, login, register, logout }}>
+    <AuthContext.Provider value={{ token, user, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

@@ -1,5 +1,5 @@
 """
-Point d'entree : serveur API + temps reel (conteneur "backend").
+Point d'entrée : serveur API + temps reel (conteneur "backend").
 
 Important : eventlet.monkey_patch() DOIT etre appele en tout premier, avant tout
 import qui touche au reseau (psycopg2, kafka, flask), pour que les entrees/sorties

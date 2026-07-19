@@ -22,5 +22,5 @@ class GetJob:
         if job is None:
             raise NotFoundError("Job introuvable")
         if not requester.is_admin and job.owner_id != requester.id:
-            raise AuthorizationError("Acces refuse a ce job")
+            raise AuthorizationError("Accès refusé à ce job")
         return job

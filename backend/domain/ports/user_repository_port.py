@@ -33,3 +33,15 @@ class UserRepositoryPort(ABC):
     def list_all(self) -> list[User]:
         """Tous les utilisateurs (administration)."""
         ...
+
+    @abstractmethod
+    def update_username(self, user_id: str, username: str) -> None:
+        ...
+
+    @abstractmethod
+    def update_password(self, user_id: str, password_hash: str) -> None:
+        ...
+
+    @abstractmethod
+    def set_notify_email(self, user_id: str, enabled: bool) -> None:
+        ...

@@ -1,7 +1,7 @@
 """
 Port (interface) : limites personnalisees par utilisateur (fixees par l'admin).
 
-Une limite absente (None / pas de ligne) signifie "valeur par defaut de la
+Une limite absente (None / pas de ligne) signifie "valeur par défaut de la
 plateforme" ; pour la RAM et les CPU, le defaut est DYNAMIQUE : ressources de la
 machine partagees entre les utilisateurs ayant une execution en cours.
 """

@@ -6,6 +6,7 @@ export interface User {
   username: string
   role: string
   created_at: string | null
+  notify_email?: boolean
 }
 
 export interface GpuDevice {

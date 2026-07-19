@@ -4,15 +4,16 @@ import logo from '@/assets/logo.png'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { PasswordField } from '@/components/PasswordField'
 import { useAuth } from '@/context/AuthContext'
+import api from '@/lib/api'
 import './signup.css'
 
 // Criteres de robustesse du mot de passe (les memes que ceux verifies par l'API).
 const PWD_RULES: { label: string; test: (p: string) => boolean }[] = [
-  { label: '8 caracteres minimum', test: (p) => p.length >= 8 },
+  { label: '8 caractères minimum', test: (p) => p.length >= 8 },
   { label: 'Au moins une lettre', test: (p) => /[a-zA-Z]/.test(p) },
   { label: 'Une majuscule', test: (p) => /[A-Z]/.test(p) },
   { label: 'Un chiffre', test: (p) => /\d/.test(p) },
-  { label: 'Un caractere special (!@#...)', test: (p) => /[^a-zA-Z0-9]/.test(p) },
+  { label: 'Un caractère spécial (!@#...)', test: (p) => /[^a-zA-Z0-9]/.test(p) },
 ]
 
 // Affichage en direct des criteres : vert quand le critere est rempli, rouge sinon.
@@ -54,6 +55,45 @@ export function Auth() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
 
+  // Mot de passe oublié : saisie de l'e-mail -> code reçu par e-mail -> nouveau mot de passe.
+  const [forgotStep, setForgotStep] = useState<null | 'email' | 'code' | 'done'>(null)
+  const [fEmail, setFEmail] = useState('')
+  const [fCode, setFCode] = useState('')
+  const [fPwd1, setFPwd1] = useState('')
+  const [fPwd2, setFPwd2] = useState('')
+  const [fMsg, setFMsg] = useState<string | null>(null)
+  const [fBusy, setFBusy] = useState(false)
+
+  const forgotRequest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFMsg(null); setFBusy(true)
+    try {
+      await api.post('/auth/forgot', { email: fEmail })
+      setForgotStep('code')
+      setFMsg('Si un compte existe avec cette adresse, un code de confirmation vient de lui être envoyé (valable 15 minutes).')
+    } catch (err: any) {
+      setFMsg(err.response?.data?.message || 'Envoi impossible, réessayez.')
+    } finally { setFBusy(false) }
+  }
+
+  const forgotConfirm = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFMsg(null)
+    if (!PWD_RULES.every((r) => r.test(fPwd1))) { setFMsg('Le nouveau mot de passe ne respecte pas tous les critères.'); return }
+    if (fPwd1 !== fPwd2) { setFMsg('Les mots de passe ne correspondent pas.'); return }
+    setFBusy(true)
+    try {
+      await api.post('/auth/reset', { email: fEmail, code: fCode, new_password: fPwd1 })
+      setForgotStep('done')
+    } catch (err: any) {
+      setFMsg(err.response?.data?.message || 'Code invalide ou expiré')
+    } finally { setFBusy(false) }
+  }
+
+  const closeForgot = () => {
+    setForgotStep(null); setFEmail(''); setFCode(''); setFPwd1(''); setFPwd2(''); setFMsg(null)
+  }
+
   useEffect(() => {
     setActive(searchParams.get('mode') === 'register')
   }, [searchParams])
@@ -64,7 +104,7 @@ export function Auth() {
     e.preventDefault()
     setMessage(null)
     if (!pwdOk) {
-      setMessage({ text: 'Le mot de passe ne respecte pas tous les criteres.', ok: false })
+      setMessage({ text: 'Le mot de passe ne respecte pas tous les critères.', ok: false })
       return
     }
     if (pwd1 !== pwd2) {
@@ -106,7 +146,7 @@ export function Auth() {
         {/* Inscription */}
         <div className="form-container sign-up">
           <form onSubmit={handleRegister}>
-            <h1>Creer un compte</h1>
+            <h1>Créer un compte</h1>
             <span>Plateforme de calcul GPU - Dakar Institute of Technology</span>
             <input type="text" placeholder="Pseudo" value={username} onChange={(e) => setUsername(e.target.value)} required />
             <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -122,7 +162,7 @@ export function Auth() {
               <p style={{ fontSize: 12, color: message.ok ? '#014753' : '#dc2626', margin: '8px 0 0', textAlign: 'center' }}>{message.text}</p>
             )}
             <button type="submit" className="btn-create" disabled={loading}>
-              {loading ? 'Envoi...' : 'Creer un compte'}
+              {loading ? 'Envoi...' : 'Créer un compte'}
             </button>
           </form>
         </div>
@@ -134,6 +174,13 @@ export function Auth() {
             <span>Entrez votre email ou pseudo et votre mot de passe</span>
             <input type="text" placeholder="Email ou pseudo" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
             <PasswordField value={loginPwd} onChange={setLoginPwd} placeholder="Mot de passe" />
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); setForgotStep('email') }}
+              style={{ fontSize: 12, marginTop: 6 }}
+            >
+              Mot de passe oublié ?
+            </a>
             {!active && message && (
               <p style={{ fontSize: 12, color: message.ok ? '#014753' : '#dc2626', margin: '8px 0 0', textAlign: 'center' }}>{message.text}</p>
             )}
@@ -147,7 +194,7 @@ export function Auth() {
             <div className="toggle-panel toggle-left">
               <img src={logo} alt="DIT" />
               <h1>Bon retour !</h1>
-              <p>Connectez-vous pour acceder a votre espace de calcul</p>
+              <p>Connectez-vous pour accéder à votre espace de calcul</p>
               <button className="hidden-btn" onClick={() => { setActive(false); setMessage(null) }}>Se connecter</button>
             </div>
             <div className="toggle-panel toggle-right">
@@ -159,6 +206,86 @@ export function Auth() {
           </div>
         </div>
       </div>
+
+      {/* ── Mot de passe oublié ── */}
+      {forgotStep && (
+        <div
+          onClick={closeForgot}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 14 }}
+        >
+          <div
+            className="forgot-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ background: '#fff', borderRadius: 16, padding: 28, width: 400, maxWidth: '100%', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}
+          >
+            {forgotStep === 'email' && (
+              <form onSubmit={forgotRequest}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px' }}>Mot de passe oublié</h2>
+                <p style={{ fontSize: 13, color: '#555', margin: '0 0 14px', lineHeight: 1.5 }}>
+                  Entrez l'adresse e-mail de votre compte : nous vous enverrons un code de
+                  confirmation pour choisir un nouveau mot de passe.
+                </p>
+                <input
+                  type="email" required placeholder="Votre adresse e-mail" value={fEmail}
+                  onChange={(e) => setFEmail(e.target.value)}
+                  style={{ width: '100%', padding: '11px 13px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, background: '#f3f4f6' }}
+                />
+                {fMsg && <p style={{ fontSize: 12, color: '#b91c1c', margin: '10px 0 0' }}>{fMsg}</p>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+                  <button type="button" className="cd-btn" onClick={closeForgot} style={{ padding: '9px 16px', borderRadius: 8, border: '1px solid #d1d5db', background: 'none', cursor: 'pointer', fontSize: 13 }}>Annuler</button>
+                  <button type="submit" className="cd-btn" disabled={fBusy} style={{ padding: '9px 16px', borderRadius: 8, border: 'none', background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    {fBusy ? 'Envoi...' : 'Envoyer le code'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {forgotStep === 'code' && (
+              <form onSubmit={forgotConfirm}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px' }}>Vérification</h2>
+                <p style={{ fontSize: 12.5, color: '#166534', margin: '0 0 14px', lineHeight: 1.5 }}>
+                  Si un compte existe avec cette adresse, un code de confirmation vient de lui
+                  être envoyé (valable 15 minutes, 5 essais maximum).
+                </p>
+                <input
+                  type="text" required inputMode="numeric" maxLength={6} placeholder="Code à 6 chiffres" value={fCode}
+                  onChange={(e) => setFCode(e.target.value.replace(/\D/g, ''))}
+                  style={{ width: '100%', padding: '11px 13px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, letterSpacing: '0.3em', textAlign: 'center', background: '#f3f4f6', marginBottom: 10 }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <PasswordField value={fPwd1} onChange={setFPwd1} placeholder="Nouveau mot de passe" />
+                  <PasswordChecklist password={fPwd1} />
+                  <PasswordField value={fPwd2} onChange={setFPwd2} placeholder="Confirmer le nouveau mot de passe" />
+                </div>
+                {fMsg && <p style={{ fontSize: 12, color: '#b91c1c', margin: '10px 0 0' }}>{fMsg}</p>}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 16 }}>
+                  <button type="button" className="cd-btn" onClick={() => { setForgotStep('email'); setFMsg(null) }} style={{ padding: '9px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: 'none', cursor: 'pointer', fontSize: 12.5 }}>
+                    &larr; Renvoyer un code
+                  </button>
+                  <button type="submit" className="cd-btn" disabled={fBusy || fCode.length !== 6} style={{ padding: '9px 16px', borderRadius: 8, border: 'none', background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                    {fBusy ? 'Vérification...' : 'Réinitialiser'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {forgotStep === 'done' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ width: 56, height: 56, margin: '0 auto 12px', borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </div>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px' }}>Mot de passe réinitialisé</h2>
+                <p style={{ fontSize: 13, color: '#555', margin: '0 0 16px' }}>
+                  Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.
+                </p>
+                <button className="cd-btn" onClick={closeForgot} style={{ padding: '10px 22px', borderRadius: 8, border: 'none', background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                  Se connecter
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

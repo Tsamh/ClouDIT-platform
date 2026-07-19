@@ -1,5 +1,5 @@
 """
-Point d'entree : worker de calcul (conteneur "worker").
+Point d'entrée : worker de calcul (conteneur "worker").
 
 Boucle :
   1. consommer un identifiant de job dans la file `jobs.submitted` ;
@@ -51,14 +51,14 @@ def _system_total_memory_mb() -> int:
 def _exit_code_message(code: int) -> str:
     """Traduit le code de sortie du script en message comprehensible."""
     if code == 137:
-        return "Le script a ete arrete : memoire depassee ou arret force (code 137)"
+        return "Le script a été arrêté : mémoire dépassée ou arrêt forcé (code 137)"
     if code == 139:
-        return "Le script a plante : acces memoire invalide (segmentation fault, code 139)"
+        return "Le script a planté : accès mémoire invalide (segmentation fault, code 139)"
     if code == 2:
         return "Il y a une erreur dans le code : Python n'a pas pu lancer le script (code 2)"
     if code < 0 or code > 128:
-        return f"Le script a ete interrompu par un signal systeme (code {code})"
-    return f"Il y a une erreur dans le code (le script s'est termine avec le code {code})"
+        return f"Le script a été interrompu par un signal système (code {code})"
+    return f"Il y a une erreur dans le code (le script s'est terminé avec le code {code})"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("cloudit.worker")
@@ -74,6 +74,8 @@ class Worker:
         self.store = self.container.artifact_store()
         self.executor = self.container.code_executor()
         self.user_limits = self.container.user_limits()
+        self.users = self.container.user_repository()
+        self.mailer = self.container.email_sender()
         self.consumer = RedpandaConsumer(
             config.kafka_bootstrap, group_id="workers", topics=[TOPIC_JOB_SUBMITTED]
         )
@@ -116,7 +118,7 @@ class Worker:
             # 2. Passage en RUNNING.
             job.mark_running()
             self.jobs.update(job)
-            self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_RUNNING, "Preparation du conteneur"))
+            self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_RUNNING, "Préparation du conteneur"))
 
             # 3. Telechargement du workspace utilisateur.
             workspace_dir = self._download_workspace(job)
@@ -124,7 +126,7 @@ class Worker:
             job.update_progress(10)
             self.jobs.update(job)
             self.events.publish(
-                TOPIC_JOB_EVENTS, make_job_event(job, EVENT_PROGRESS, "Execution dans le conteneur isole")
+                TOPIC_JOB_EVENTS, make_job_event(job, EVENT_PROGRESS, "Exécution dans le conteneur isolé")
             )
 
             # 4. Execution dans le bac a sable, avec les ressources de l'utilisateur :
@@ -149,20 +151,36 @@ class Worker:
                     self.events.publish(TOPIC_JOB_EVENTS, make_job_event(refreshed, EVENT_CANCELED, "Annule"))
                 return
 
+            # Fichiers generes par l'execution -> object store (telechargement + rendu
+            # du notebook execute). On les retire du resultat persiste en base.
+            collected = result.pop("collected_files", {}) or {}
+            output_names: list[str] = []
+            if collected:
+                bucket = job.spec.params.get("bucket", self.config.bucket_artifacts)
+                prefix = job.spec.params.get("workspace", "")
+                for rel, data in collected.items():
+                    try:
+                        self.store.put_bytes(bucket, f"{prefix}/outputs/{rel}", data)
+                        output_names.append(rel)
+                    except Exception:  # noqa: BLE001
+                        logger.exception("Envoi du fichier genere %s impossible", rel)
+            result["outputs"] = sorted(output_names)
+
             job.result = result  # on conserve toujours la sortie, succes ou echec
             if result.get("timed_out"):
-                job.mark_failed(f"Temps d'execution depasse ({job.resource_request.max_runtime_seconds}s)")
+                job.mark_failed(f"Temps d'exécution dépassé ({job.resource_request.max_runtime_seconds}s)")
                 self.jobs.update(job)
-                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Delai depasse"))
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Délai dépassé"))
             elif result.get("exit_code") == 0:
                 job.mark_succeeded(result)
                 self.jobs.update(job)
-                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_SUCCEEDED, "Termine avec succes"))
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_SUCCEEDED, "Terminé avec succès"))
             else:
                 job.mark_failed(_exit_code_message(int(result.get("exit_code", -1))))
                 self.jobs.update(job)
-                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Echec d'execution"))
+                self.events.publish(TOPIC_JOB_EVENTS, make_job_event(job, EVENT_FAILED, "Échec d'exécution"))
             logger.info("Job %s traite (code=%s)", job_id, result.get("exit_code"))
+            self._notify_completion(job)
 
         except Exception as exc:  # noqa: BLE001
             logger.exception("Echec du traitement du job %s", job_id)
@@ -174,6 +192,36 @@ class Worker:
         finally:
             if workspace_dir:
                 shutil.rmtree(workspace_dir, ignore_errors=True)
+
+    def _notify_completion(self, job) -> None:
+        """E-mail personnalise de fin d'execution (si l'utilisateur l'a active)."""
+        try:
+            if not self.mailer.is_enabled():
+                return
+            owner = self.users.get_by_id(job.owner_id)
+            if owner is None or not owner.notify_email:
+                return
+            entrypoint = job.spec.params.get("entrypoint", "script")
+            ok = job.status.value == "succeeded"
+            statut = "réussie ✅" if ok else f"terminée en échec ❌ ({job.error or 'erreur'})"
+            duree = ""
+            if job.started_at and job.finished_at:
+                secondes = int((job.finished_at - job.started_at).total_seconds())
+                duree = f"Durée : {secondes // 60} min {secondes % 60} s\n"
+            self.mailer.send(
+                to=owner.email,
+                subject=f"ClouDIT — Votre exécution « {entrypoint} » est terminée",
+                body=(
+                    f"Bonjour {owner.username},\n\n"
+                    f"Votre exécution « {entrypoint} » sur le GPU du DIT est {statut}.\n"
+                    f"{duree}\n"
+                    f"Retrouvez la sortie complète et les fichiers générés dans votre\n"
+                    f"espace ClouDIT, section « Mes exécutions ».\n\n"
+                    f"— L'équipe ClouDIT, Dakar Institute of Technology"
+                ),
+            )
+        except Exception:  # noqa: BLE001 - ne jamais faire echouer un job pour un e-mail
+            logger.exception("Envoi de l'e-mail de fin d'execution impossible")
 
     def _resources_for(self, owner_id: str) -> tuple[int | None, float | None]:
         """(memoire Mo, cpus) pour ce job : limites admin ou defauts dynamiques."""

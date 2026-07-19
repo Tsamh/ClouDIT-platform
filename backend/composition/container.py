@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 
+from application.use_cases.account_service import AccountService
 from application.use_cases.admin_service import AdminService
 from application.use_cases.cancel_job import CancelJob
 from application.use_cases.delete_job import DeleteJob
@@ -20,6 +21,7 @@ from application.use_cases.get_job import GetJob
 from application.use_cases.list_gpus import ListGpus
 from application.use_cases.list_jobs import ListJobs
 from application.use_cases.login_user import LoginUser
+from application.use_cases.password_reset_service import PasswordResetService
 from application.use_cases.register_user import RegisterUser
 from application.use_cases.submit_job import SubmitJob
 from application.use_cases.workspace_service import WorkspaceService
@@ -32,6 +34,8 @@ from infrastructure.messaging.redpanda_event_publisher import RedpandaEventPubli
 from infrastructure.messaging.redpanda_job_queue import RedpandaJobQueue
 from infrastructure.persistence.postgres_connection import PostgresDatabase
 from infrastructure.persistence.postgres_execution_log import PostgresExecutionLog
+from infrastructure.notifications.smtp_email_sender import SmtpEmailSender
+from infrastructure.persistence.postgres_password_resets import PostgresPasswordResets
 from infrastructure.persistence.postgres_user_limits import PostgresUserLimits
 from infrastructure.persistence.postgres_job_repository import PostgresJobRepository
 from infrastructure.persistence.postgres_user_repository import PostgresUserRepository
@@ -53,6 +57,11 @@ class Container:
         self._job_repo = PostgresJobRepository(self._db)
         self._exec_log = PostgresExecutionLog(self._db)
         self._user_limits = PostgresUserLimits(self._db)
+        self._resets = PostgresPasswordResets(self._db)
+        self._mailer = SmtpEmailSender(
+            config.smtp_host, config.smtp_port, config.smtp_user,
+            config.smtp_password, config.smtp_from, config.smtp_tls,
+        )
         self._events = RedpandaEventPublisher(config.kafka_bootstrap)
         self._queue = RedpandaJobQueue(config.kafka_bootstrap)
         self._artifacts = MinioArtifactStore(
@@ -142,6 +151,7 @@ class Container:
             cpus=self.config.sandbox_cpus,
             memory_mb=self.config.sandbox_memory_mb,
             pids_limit=self.config.sandbox_pids_limit,
+            shm_mb=self.config.sandbox_shm_mb,
             gpu=self.config.sandbox_gpu,
             pip_install=self.config.sandbox_pip_install,
             workdir=self.config.sandbox_workdir,
@@ -163,6 +173,15 @@ class Container:
 
     def user_limits(self):
         return self._user_limits
+
+    def email_sender(self):
+        return self._mailer
+
+    def account_service(self) -> AccountService:
+        return AccountService(self._user_repo, self._hasher)
+
+    def password_reset_service(self) -> PasswordResetService:
+        return PasswordResetService(self._user_repo, self._resets, self._hasher, self._mailer)
 
     def submit_job(self) -> SubmitJob:
         return SubmitJob(

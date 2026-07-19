@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import logo from '@/assets/logo.png'
 import { ThemeToggle } from '@/components/ThemeToggle'
+import { SettingsModal } from '@/components/SettingsModal'
 import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
 import { useQuota } from '@/context/QuotaContext'
@@ -17,7 +18,7 @@ const NAV: { id: Section; label: string; Icon: (p: { size?: number }) => JSX.Ele
   { id: 'new', label: 'Nouveau calcul', Icon: IcUpload },
   { id: 'code', label: 'Code', Icon: IcCode },
   { id: 'dashboard', label: 'Tableau de bord', Icon: IcDashboard },
-  { id: 'executions', label: 'Mes executions', Icon: IcList },
+  { id: 'executions', label: 'Mes exécutions', Icon: IcList },
   { id: 'gpu', label: 'GPU', Icon: IcChip },
 ]
 
@@ -40,6 +41,7 @@ export function AppShell() {
   const { section, setSection } = useView()
   const navigate = useNavigate()
   const [showMenu, setShowMenu] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const isMobile = useIsMobile()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -112,7 +114,7 @@ export function AppShell() {
       {quota && (
         <div style={{ margin: '0 12px 10px', padding: '12px 14px', background: c.card, borderRadius: 12, border: `1px solid ${c.border}` }}>
           <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 7 }}>
-            <span style={{ color: c.textPrimary, fontWeight: 700, fontSize: 12, flex: 1 }}>Executions (24h)</span>
+            <span style={{ color: c.textPrimary, fontWeight: 700, fontSize: 12, flex: 1 }}>Exécutions (24h)</span>
             <span style={{ color: quota.remaining === 0 ? '#e5615e' : c.textMuted, fontSize: 12, fontWeight: 600 }}>
               {quota.used}/{quota.limit}
             </span>
@@ -135,7 +137,7 @@ export function AppShell() {
           </div>
           {quota.remaining === 0 && quota.retry_at && (
             <p style={{ color: '#e5615e', fontSize: 11, margin: '7px 0 0', lineHeight: 1.4 }}>
-              Limite atteinte. Reessayez vers{' '}
+              Limite atteinte. Réessayez vers{' '}
               {new Date(quota.retry_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
             </p>
           )}
@@ -145,7 +147,7 @@ export function AppShell() {
       <div style={{ margin: '0 12px 12px', padding: 16, background: c.card, borderRadius: 12, border: `1px solid ${c.border}` }}>
         <p style={{ color: c.textPrimary, fontWeight: 700, fontSize: 13, margin: '0 0 4px' }}>Infrastructure GPU</p>
         <p style={{ color: c.textMuted, fontSize: 12, lineHeight: 1.5, margin: 0 }}>
-          Ecrivez du code ou televersez un script/notebook : il s'execute dans un conteneur isole sur le GPU.
+          Ecrivez du code ou téléversez un script/notebook : il s'execute dans un conteneur isole sur le GPU.
         </p>
       </div>
 
@@ -172,15 +174,23 @@ export function AppShell() {
 
         {showMenu && (
           <div className="cd-anim-up" style={{ position: 'absolute', bottom: 64, left: 8, right: 8, background: c.menuBg, border: `1px solid ${c.border}`, borderRadius: 12, padding: '6px 0', boxShadow: '0 8px 32px rgba(0,0,0,0.2)', zIndex: 100 }}>
-            <div style={{ padding: '8px 14px', color: c.textMuted, fontSize: 12 }}>Role : {user?.role}</div>
+            <div style={{ padding: '8px 14px', color: c.textMuted, fontSize: 12 }}>Rôle : {user?.role}</div>
             <div style={{ height: 1, background: c.divider, margin: '4px 0' }} />
+            <button
+              onClick={() => { setShowMenu(false); setShowSettings(true) }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px', background: 'none', border: 'none', cursor: 'pointer', color: c.textPrimary, fontSize: 13, transition: 'background 0.15s ease' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverBg }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'none' }}
+            >
+              <IcSettings size={16} /><span>Paramètres</span>
+            </button>
             <button
               onClick={() => { setShowMenu(false); setConfirmLogout(true) }}
               style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px', background: 'none', border: 'none', cursor: 'pointer', color: c.textPrimary, fontSize: 13, transition: 'background 0.15s ease' }}
               onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverBg }}
               onMouseLeave={(e) => { e.currentTarget.style.background = 'none' }}
             >
-              <IcLogout size={16} /><span>Se deconnecter</span>
+              <IcLogout size={16} /><span>Se déconnecter</span>
             </button>
           </div>
         )}
@@ -225,6 +235,8 @@ export function AppShell() {
         <Outlet />
       </main>
 
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+
       {confirmLogout && (
         <div
           onClick={() => setConfirmLogout(false)}
@@ -235,16 +247,16 @@ export function AppShell() {
             onClick={(e) => e.stopPropagation()}
             style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 14, padding: 24, width: 360, maxWidth: '90%' }}
           >
-            <h3 style={{ color: c.textPrimary, fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Se deconnecter ?</h3>
+            <h3 style={{ color: c.textPrimary, fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Se déconnecter ?</h3>
             <p style={{ color: c.textMuted, fontSize: 13, margin: '0 0 20px' }}>
-              Voulez-vous vraiment vous deconnecter de votre session ?
+              Voulez-vous vraiment vous déconnecter de votre session ?
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button className="cd-btn" onClick={() => setConfirmLogout(false)} style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${c.border}`, background: 'none', color: c.textPrimary, cursor: 'pointer', fontSize: 13 }}>
                 Annuler
               </button>
               <button className="cd-btn" onClick={doLogout} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#e5615e', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                Se deconnecter
+                Se déconnecter
               </button>
             </div>
           </div>

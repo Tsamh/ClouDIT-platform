@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext'
 import { DARK, LIGHT } from '@/components/palette'
 import { ProgressBar } from '@/components/ProgressBar'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
+import { JobOutputs } from '@/components/JobOutputs'
 import { createSocket } from '@/lib/socket'
 import { formatDate, formatDuration } from '@/lib/format'
 import api from '@/lib/api'
@@ -25,7 +26,7 @@ export function JobDetail() {
   const [, setTick] = useState(0)
 
   useEffect(() => {
-    api.get(`/jobs/${id}`).then(({ data }) => setJob(data)).catch(() => setError('Execution introuvable ou acces refuse'))
+    api.get(`/jobs/${id}`).then(({ data }) => setJob(data)).catch(() => setError('Exécution introuvable ou accès refusé'))
   }, [id])
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function JobDetail() {
       </button>
 
       <h1 style={{ color: c.textPrimary, fontSize: 20, fontWeight: 700, margin: '0 0 16px' }}>
-        Execution — {job.spec?.params?.entrypoint ?? job.spec?.job_type}
+        Exécution — {job.spec?.params?.entrypoint ?? job.spec?.job_type}
       </h1>
 
       <div className="cd-anim-left" style={card}>
@@ -94,11 +95,11 @@ export function JobDetail() {
           <div style={{ color: c.textPrimary, fontSize: 13 }}>
             {job.placement ? `${job.placement.node_id} · GPU ${job.placement.device_indices.join(', ')}` : 'en attente'}
           </div>
-          <div style={k}>Duree d'execution</div>
+          <div style={k}>Durée d'exécution</div>
           <div style={{ color: c.textPrimary, fontSize: 13 }}>{formatDuration(job.started_at, job.finished_at)}</div>
           <div style={k}>Code de sortie</div>
           <div style={{ color: c.textPrimary, fontSize: 13 }}>{result.exit_code != null ? result.exit_code : '—'}</div>
-          <div style={k}>Cree le</div><div style={{ color: c.textPrimary, fontSize: 13 }}>{formatDate(job.created_at)}</div>
+          <div style={k}>Créé le</div><div style={{ color: c.textPrimary, fontSize: 13 }}>{formatDate(job.created_at)}</div>
         </div>
 
         {result.stdout != null && (
@@ -118,10 +119,12 @@ export function JobDetail() {
             <pre style={{ ...pre, borderColor: '#e5615e', color: '#e5615e' }}>{job.error}</pre>
           </div>
         )}
+
+        <JobOutputs job={job} />
       </div>
 
       <div className="cd-anim-right" style={{ ...card, marginTop: 18 }}>
-        <div style={{ ...k, marginBottom: 6 }}>Parametres</div>
+        <div style={{ ...k, marginBottom: 6 }}>Paramètres</div>
         <pre style={pre}>{JSON.stringify(job.spec.params, null, 2)}</pre>
       </div>
     </div>

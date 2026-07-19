@@ -76,7 +76,7 @@ export function NotebookView({
   saving: boolean
   running: boolean
   onSave: (text: string) => void
-  onRun: () => void
+  onRun: (text: string) => void
 }) {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
@@ -117,10 +117,10 @@ export function NotebookView({
         <button
           className="cd-btn"
           style={{ ...toolBtn, background: 'linear-gradient(115deg, #2e2e2e 10%, #014753 90%)', color: '#fff', border: 'none' }}
-          onClick={onRun}
+          onClick={() => onRun(serializeNotebook(cells, meta))}
           disabled={running}
         >
-          <IcPlay size={15} /> {running ? 'Lancement...' : 'Executer'}
+          <IcPlay size={15} /> {running ? 'Lancement...' : 'Exécuter'}
         </button>
       </div>
 
