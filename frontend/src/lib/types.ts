@@ -38,6 +38,13 @@ export interface ResourceRequest {
   max_runtime_seconds: number
 }
 
+export interface Quota {
+  limit: number
+  used: number
+  remaining: number
+  retry_at: string | null
+}
+
 export interface Job {
   id: string
   owner_id: string

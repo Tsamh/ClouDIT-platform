@@ -111,6 +111,7 @@ class DockerSandboxExecutor(CodeExecutorPort):
         container = client.containers.create(
             image=self._image,
             command=command,
+            runtime="nvidia" if self._gpu else None,
             working_dir=self._workdir,
             network_mode=self._network,
             mem_limit=f"{self._memory_mb}m",
@@ -121,6 +122,8 @@ class DockerSandboxExecutor(CodeExecutorPort):
             user="1000:1000",
             environment={
                 "CUDA_VISIBLE_DEVICES": cuda_visible,
+                # Runtime nvidia (Jetson) : expose le(s) GPU du placement, rien sinon.
+                "NVIDIA_VISIBLE_DEVICES": (cuda_visible or "all") if self._gpu else "void",
                 "HOME": self._workdir,
                 "PYTHONUNBUFFERED": "1",
             },

@@ -32,6 +32,11 @@ class JobRepositoryPort(ABC):
         ...
 
     @abstractmethod
+    def delete(self, job_id: str) -> None:
+        """Supprime definitivement un job (historique)."""
+        ...
+
+    @abstractmethod
     def count_active_by_owner(self, owner_id: str) -> int:
         """Nombre de jobs non termines d'un utilisateur (pour appliquer les quotas)."""
         ...

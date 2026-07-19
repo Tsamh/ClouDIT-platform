@@ -13,16 +13,15 @@ from __future__ import annotations
 import logging
 
 from application.use_cases.cancel_job import CancelJob
+from application.use_cases.delete_job import DeleteJob
+from application.use_cases.get_quota import GetQuota
 from application.use_cases.get_job import GetJob
 from application.use_cases.list_gpus import ListGpus
 from application.use_cases.list_jobs import ListJobs
 from application.use_cases.login_user import LoginUser
 from application.use_cases.register_user import RegisterUser
 from application.use_cases.submit_job import SubmitJob
-<<<<<<< HEAD
 from application.use_cases.workspace_service import WorkspaceService
-=======
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
 from composition.config import AppConfig
 from domain.services.job_policy import JobPolicy
 from infrastructure.gpu.cluster_scheduler import ClusterScheduler
@@ -31,6 +30,7 @@ from infrastructure.gpu.single_node_scheduler import SingleNodeScheduler
 from infrastructure.messaging.redpanda_event_publisher import RedpandaEventPublisher
 from infrastructure.messaging.redpanda_job_queue import RedpandaJobQueue
 from infrastructure.persistence.postgres_connection import PostgresDatabase
+from infrastructure.persistence.postgres_execution_log import PostgresExecutionLog
 from infrastructure.persistence.postgres_job_repository import PostgresJobRepository
 from infrastructure.persistence.postgres_user_repository import PostgresUserRepository
 from infrastructure.sandbox.docker_sandbox_executor import DockerSandboxExecutor
@@ -49,6 +49,7 @@ class Container:
         self._db = PostgresDatabase(config.postgres_dsn)
         self._user_repo = PostgresUserRepository(self._db)
         self._job_repo = PostgresJobRepository(self._db)
+        self._exec_log = PostgresExecutionLog(self._db)
         self._events = RedpandaEventPublisher(config.kafka_bootstrap)
         self._queue = RedpandaJobQueue(config.kafka_bootstrap)
         self._artifacts = MinioArtifactStore(
@@ -67,14 +68,11 @@ class Container:
             max_gpu_per_job=config.max_gpu_per_job,
             max_runtime_seconds=config.max_runtime_seconds,
             max_active_jobs_per_user=config.max_active_jobs_per_user,
+            max_executions_per_day=config.max_executions_per_day,
+            execution_cooldown_seconds=config.execution_cooldown_seconds,
         )
 
     # ------------------------------------------------------------------ #
-<<<<<<< HEAD
-=======
-    # Selection des implementations GPU en fonction de la configuration.
-    # ------------------------------------------------------------------ #
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def _build_registry(self):
         mode = self.config.gpu_registry_mode.lower()
 
@@ -92,10 +90,6 @@ class Container:
 
             return NvmlGpuRegistry(self.config.node_id)
 
-<<<<<<< HEAD
-=======
-        # mode "auto" : essayer le GPU reel, retomber sur le simule si indisponible.
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
         try:
             from infrastructure.gpu.nvml_gpu_registry import NvmlGpuRegistry
 
@@ -113,13 +107,7 @@ class Container:
         logger.info("Ordonnanceur : SingleNodeScheduler (mono-noeud)")
         return SingleNodeScheduler(self._registry)
 
-<<<<<<< HEAD
     # --- Accesseurs sur les ports ------------------------------------- #
-=======
-    # ------------------------------------------------------------------ #
-    # Accesseurs sur les ports (pour l'authentification, le worker, ...).
-    # ------------------------------------------------------------------ #
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def user_repository(self):
         return self._user_repo
 
@@ -145,10 +133,6 @@ class Container:
         return self._artifacts
 
     def code_executor(self) -> DockerSandboxExecutor:
-<<<<<<< HEAD
-=======
-        # Bac a sable Docker configure par l'environnement (image, limites, GPU...).
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
         return DockerSandboxExecutor(
             image=self.config.sandbox_image,
             network=self.config.sandbox_network,
@@ -160,7 +144,6 @@ class Container:
             workdir=self.config.sandbox_workdir,
         )
 
-<<<<<<< HEAD
     def workspace_service(self) -> WorkspaceService:
         return WorkspaceService(
             self._artifacts,
@@ -169,11 +152,6 @@ class Container:
         )
 
     # --- Fabriques de use cases --------------------------------------- #
-=======
-    # ------------------------------------------------------------------ #
-    # Fabriques de use cases (objets legers, construits a la demande).
-    # ------------------------------------------------------------------ #
->>>>>>> 17b8227d94b4b57a0d88aee5551e52dc6f3da33a
     def register_user(self) -> RegisterUser:
         return RegisterUser(self._user_repo, self._hasher)
 
@@ -181,7 +159,7 @@ class Container:
         return LoginUser(self._user_repo, self._hasher, self._tokens)
 
     def submit_job(self) -> SubmitJob:
-        return SubmitJob(self._job_repo, self._queue, self._policy, self._events)
+        return SubmitJob(self._job_repo, self._queue, self._policy, self._events, self._exec_log)
 
     def list_jobs(self) -> ListJobs:
         return ListJobs(self._job_repo)
@@ -191,6 +169,12 @@ class Container:
 
     def cancel_job(self) -> CancelJob:
         return CancelJob(self._job_repo, self._events)
+
+    def delete_job(self) -> DeleteJob:
+        return DeleteJob(self._job_repo, self._events)
+
+    def get_quota(self) -> GetQuota:
+        return GetQuota(self._exec_log, self._policy)
 
     def list_gpus(self) -> ListGpus:
         return ListGpus(self._registry)

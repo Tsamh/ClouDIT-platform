@@ -83,6 +83,13 @@ def submit_job():
     return jsonify(job.to_dict()), 201
 
 
+@job_bp.get("/quota")
+@require_auth
+def quota():
+    """Etat du quota d'executions (fenetre glissante de 24h)."""
+    return jsonify(current_app.container.get_quota().execute(current_user()))
+
+
 @job_bp.get("")
 @require_auth
 def list_jobs():
@@ -102,3 +109,29 @@ def get_job(job_id: str):
 def cancel_job(job_id: str):
     job = current_app.container.cancel_job().execute(current_user(), job_id)
     return jsonify(job.to_dict())
+
+
+@job_bp.delete("/<job_id>")
+@require_auth
+def delete_job(job_id: str):
+    current_app.container.delete_job().execute(current_user(), job_id)
+    return jsonify({"deleted": [job_id]})
+
+
+@job_bp.post("/delete")
+@require_auth
+def delete_jobs():
+    """Suppression en lot : { "ids": [...] }. Les jobs introuvables sont ignores."""
+    body = request.get_json(silent=True) or {}
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not ids:
+        raise ValidationError("Fournissez la liste 'ids' des executions a supprimer")
+    use_case = current_app.container.delete_job()
+    deleted: list[str] = []
+    for job_id in ids:
+        try:
+            use_case.execute(current_user(), str(job_id))
+            deleted.append(str(job_id))
+        except Exception:  # noqa: BLE001 - introuvable/deja supprime : on ignore
+            continue
+    return jsonify({"deleted": deleted})

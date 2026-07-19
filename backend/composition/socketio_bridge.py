@@ -25,8 +25,9 @@ logger = logging.getLogger("cloudit.socketio")
 
 def create_socketio(cors_origins: list[str]) -> SocketIO:
     # async_mode eventlet : indispensable pour tenir des WebSockets + une tache de fond.
+    # CORS_ORIGINS=* : toutes les origines (utile pour l'acces par IP sur le LAN).
     return SocketIO(
-        cors_allowed_origins=cors_origins,
+        cors_allowed_origins="*" if "*" in cors_origins else cors_origins,
         async_mode="eventlet",
         logger=False,
         engineio_logger=False,

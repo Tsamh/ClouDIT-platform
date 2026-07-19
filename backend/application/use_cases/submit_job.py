@@ -16,10 +16,12 @@ qui rend le systeme pret pour le multi-GPU.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from domain.entities.compute_job import ComputeJob
 from domain.events import EVENT_QUEUED, TOPIC_JOB_EVENTS, make_job_event
 from domain.ports.event_publisher_port import EventPublisherPort
+from domain.ports.execution_log_port import ExecutionLogPort
 from domain.ports.job_queue_port import JobQueuePort
 from domain.ports.job_repository_port import JobRepositoryPort
 from domain.services.job_policy import JobPolicy
@@ -34,11 +36,13 @@ class SubmitJob:
         queue: JobQueuePort,
         policy: JobPolicy,
         events: EventPublisherPort,
+        exec_log: ExecutionLogPort,
     ) -> None:
         self.jobs = jobs
         self.queue = queue
         self.policy = policy
         self.events = events
+        self.exec_log = exec_log
 
     def execute(
         self,
@@ -54,6 +58,11 @@ class SubmitJob:
         active = self.jobs.count_active_by_owner(owner_id)
         self.policy.validate_submission(spec, request, active)
 
+        # Quota d'executions : fenetre glissante de 24h + pause obligatoire.
+        now = datetime.now(timezone.utc)
+        recent = self.exec_log.timestamps_since(owner_id, now - timedelta(hours=24))
+        self.policy.validate_execution_rate(recent, now)
+
         job = ComputeJob(
             id=str(uuid.uuid4()),
             owner_id=owner_id,
@@ -61,6 +70,7 @@ class SubmitJob:
             resource_request=request,
         )
         self.jobs.add(job)
+        self.exec_log.record(owner_id)
 
         # Depot dans la file de travail (declenche le traitement asynchrone).
         self.queue.enqueue(job.id)
