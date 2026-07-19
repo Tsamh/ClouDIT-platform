@@ -1,0 +1,17 @@
+# Dependances du backend (API, worker et bootstrap partagent la meme image).
+# Versions epinglees pour un build reproductible. Des roues (wheels) existent pour
+# x86_64 ET aarch64 (Jetson), donc aucune compilation n'est necessaire.
+
+Flask==3.0.3
+Flask-SocketIO==5.3.6
+flask-cors==4.0.1
+eventlet==0.36.1
+psycogreen==1.0.1
+psycopg2-binary==2.9.9
+PyJWT==2.9.0
+bcrypt==4.2.0
+confluent-kafka==2.5.3
+minio==7.2.8
+numpy==1.26.4
+pynvml==11.5.3
+docker==7.1.0
