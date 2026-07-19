@@ -1,0 +1,37 @@
+# ============================================================================
+# Bac a sable GPU (production Jetson Thor / JetPack 7).
+#
+# Base : image PyTorch officielle NVIDIA (arm64, CUDA, verifiee sur Thor).
+# On y ajoute la pile data science + le support des notebooks, puis le meme
+# durcissement que l'image CPU (utilisateur non-root uid 1000, /work).
+#
+# Build (via docker-compose.gpu.yml) :
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml build sandbox-image
+# ============================================================================
+ARG BASE_IMAGE=nvcr.io/nvidia/pytorch:25.08-py3
+FROM ${BASE_IMAGE}
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Pile data science + notebooks (PyTorch/CUDA sont deja dans l'image de base).
+RUN pip install --no-cache-dir \
+    pandas \
+    scikit-learn \
+    matplotlib \
+    seaborn \
+    requests \
+    nbconvert \
+    ipython
+
+# Utilisateur non-root uid 1000 + repertoire de travail lui appartenant.
+# Le worker injecte les fichiers du job dans /work et execute en uid 1000.
+RUN (useradd --uid 1000 --create-home sandbox 2>/dev/null || true) \
+    && mkdir -p /work \
+    && chown 1000:1000 /work
+
+WORKDIR /work
+USER 1000
+
+CMD ["python", "--version"]

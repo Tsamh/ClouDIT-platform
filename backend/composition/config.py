@@ -90,6 +90,12 @@ class AppConfig:
         default_factory=lambda: _get_int("MAX_ACTIVE_JOBS_PER_USER", 5)
     )
     max_upload_mb: int = field(default_factory=lambda: _get_int("MAX_UPLOAD_MB", 100))
+    max_executions_per_day: int = field(
+        default_factory=lambda: _get_int("MAX_EXECUTIONS_PER_DAY", 40)
+    )
+    execution_cooldown_seconds: int = field(
+        default_factory=lambda: _get_int("EXECUTION_COOLDOWN_SECONDS", 3600)
+    )
 
     # --- Bac a sable d'execution (conteneur isole par job) ---
     sandbox_image: str = field(default_factory=lambda: _get("SANDBOX_IMAGE", "cloudit-sandbox:latest"))

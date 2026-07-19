@@ -94,6 +94,15 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS idx_jobs_owner   ON jobs(owner_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status  ON jobs(status);
 CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at DESC);
+
+-- Journal des executions (quota glissant 24h). Jamais purge par la suppression
+-- des jobs : la suppression d'une execution ne "rembourse" pas le quota.
+CREATE TABLE IF NOT EXISTS execution_log (
+    id         BIGSERIAL PRIMARY KEY,
+    owner_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_execlog_owner_created ON execution_log(owner_id, created_at DESC);
 """
 
 
@@ -101,7 +110,7 @@ def ensure_schema(config: AppConfig) -> None:
     db = PostgresDatabase(config.postgres_dsn)
     with db.cursor() as cur:
         cur.execute(_SCHEMA_SQL)
-    logger.info("Schema PostgreSQL pret (tables users, jobs)")
+    logger.info("Schema PostgreSQL pret (tables users, jobs, execution_log)")
 
 
 # --- 2. Stockage objet -------------------------------------------------- #

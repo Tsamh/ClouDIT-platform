@@ -43,7 +43,11 @@ def register_error_handlers(app: Flask) -> None:
             if isinstance(error, error_type):
                 status = http_status
                 break
-        return jsonify({"error": error.__class__.__name__, "message": str(error)}), status
+        payload = {"error": error.__class__.__name__, "message": str(error)}
+        extra = getattr(error, "extra", None)
+        if isinstance(extra, dict):
+            payload.update(extra)
+        return jsonify(payload), status
 
     @app.errorhandler(404)
     def handle_not_found(_error):

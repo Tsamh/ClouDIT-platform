@@ -105,6 +105,10 @@ class PostgresJobRepository(JobRepositoryPort):
             rows = cur.fetchall()
         return [_row_to_job(r) for r in rows]
 
+    def delete(self, job_id: str) -> None:
+        with self.db.cursor() as cur:
+            cur.execute("DELETE FROM jobs WHERE id = %s", (job_id,))
+
     def count_active_by_owner(self, owner_id: str) -> int:
         with self.db.cursor() as cur:
             cur.execute(

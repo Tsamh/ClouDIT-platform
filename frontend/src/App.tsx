@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { AuthProvider } from '@/context/AuthContext'
 import { ViewProvider } from '@/context/ViewContext'
+import { QuotaProvider } from '@/context/QuotaContext'
+import { CodeRunProvider } from '@/context/CodeRunContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppShell } from '@/components/AppShell'
 import { Auth } from '@/pages/Auth'
@@ -15,6 +17,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <QuotaProvider>
+        <CodeRunProvider>
         <ViewProvider>
           <BrowserRouter>
             <Routes>
@@ -28,6 +32,8 @@ export default function App() {
             </Routes>
           </BrowserRouter>
         </ViewProvider>
+        </CodeRunProvider>
+        </QuotaProvider>
       </AuthProvider>
     </ThemeProvider>
   )

@@ -79,13 +79,12 @@ export function FileExplorer({
         {files.map((f) => (
           <div
             key={f}
-            className="cd-row"
+            className="cd-file"
             onClick={() => onSelect(f)}
             style={{
               display: 'flex', alignItems: 'center', gap: 8, padding: '7px 9px', borderRadius: 7, cursor: 'pointer',
-              background: selected === f ? c.activeItem : 'transparent',
+              background: selected === f ? c.activeItem : undefined,
               color: selected === f ? c.textPrimary : c.textMuted, fontSize: 13,
-              transition: 'background 0.12s ease',
             }}
           >
             <IcFile size={14} />

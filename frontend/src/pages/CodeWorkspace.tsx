@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '@/context/ThemeContext'
-import { useAuth } from '@/context/AuthContext'
+import { useCodeRun } from '@/context/CodeRunContext'
+import { useQuota } from '@/context/QuotaContext'
 import { DARK, LIGHT } from '@/components/palette'
 import { FileExplorer } from '@/components/code/FileExplorer'
 import { CodeEditor } from '@/components/code/CodeEditor'
@@ -9,11 +10,9 @@ import { NotebookView } from '@/components/code/NotebookView'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
 import { ProgressBar } from '@/components/ProgressBar'
 import { IcSave, IcPlay, IcDownload } from '@/components/icons'
-import { createSocket } from '@/lib/socket'
 import {
   wsListFiles, wsReadFile, wsWriteFile, wsDeleteFile, wsUpload, wsRun, wsDownload,
 } from '@/lib/workspaceApi'
-import type { Job } from '@/lib/types'
 
 const isScript = (name: string | null) => !!name && /\.(py|ipynb)$/i.test(name)
 const isNotebook = (name: string | null) => !!name && /\.ipynb$/i.test(name)
@@ -23,37 +22,28 @@ const isNotebook = (name: string | null) => !!name && /\.ipynb$/i.test(name)
 export function CodeWorkspace() {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
-  const { token } = useAuth()
   const navigate = useNavigate()
+  const { refresh: refreshQuota } = useQuota()
+
+  // L'etat de l'editeur et de l'execution vit dans CodeRunContext : il survit
+  // aux changements de page (le suivi temps reel aussi, via le socket du contexte).
+  const {
+    selected, setSelected, content, setContent, binary, setBinary,
+    dirty, setDirty, runJob, setRunJob,
+  } = useCodeRun()
 
   const [files, setFiles] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [content, setContent] = useState('')
-  const [binary, setBinary] = useState(false)
-  const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [runJob, setRunJob] = useState<Job | null>(null)
+  const outputRef = useRef<HTMLDivElement>(null)
 
   const refresh = () => {
     setLoading(true)
     wsListFiles().then(setFiles).catch(() => setError('Chargement impossible')).finally(() => setLoading(false))
   }
   useEffect(() => { refresh() }, [])
-
-  // Suivi en direct du job lance depuis l'editeur.
-  useEffect(() => {
-    if (!token) return
-    const socket = createSocket(token)
-    socket.on('job:update', (event: { job?: Job }) => {
-      const j = event.job
-      if (!j) return
-      setRunJob((prev) => (prev && prev.id === j.id ? j : prev))
-    })
-    return () => { socket.disconnect() }
-  }, [token])
 
   const open = async (path: string) => {
     setError(null)
@@ -118,6 +108,11 @@ export function CodeWorkspace() {
       if (dirty && selected === entrypoint && !binary) await wsWriteFile(entrypoint, content)
       const job = await wsRun(entrypoint)
       setRunJob(job)
+      refreshQuota()
+      // Defilement fluide jusqu'au panneau d'execution pour suivre le deroulement.
+      setTimeout(() => {
+        outputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 120)
     } catch (e: any) {
       setError(e.response?.data?.message || 'Execution impossible')
     } finally {
@@ -198,7 +193,7 @@ export function CodeWorkspace() {
 
       {/* Panneau de sortie du dernier job lance */}
       {runJob && (
-        <div className="cd-anim-up" style={{ marginTop: 18, background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, padding: 18 }}>
+        <div ref={outputRef} className="cd-anim-up" style={{ marginTop: 18, scrollMarginTop: 16, background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, padding: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <strong style={{ color: c.textPrimary, fontSize: 14 }}>Execution</strong>
             <JobStatusBadge status={runJob.status} />
