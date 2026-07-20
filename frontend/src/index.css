@@ -217,3 +217,32 @@ html.dark .settings-pwd input:focus {
   box-shadow: 0 0 0 3px rgba(78, 184, 204, 0.18);
   background: #232631;
 }
+
+
+/* ── Éditeur de code : couches textarea/pre STRICTEMENT identiques ── */
+.cd-editor,
+.cd-editor .cd-editor-layer,
+.cd-editor textarea,
+.cd-editor pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+  font-variant-ligatures: none !important;
+  font-feature-settings: normal !important;
+  text-rendering: auto !important;
+  tab-size: 4;
+  -moz-tab-size: 4;
+}
+/* Les thèmes Prism mettent certains tokens en gras/italique : cela change la
+   largeur des glyphes et désaligne la frappe. On neutralise. */
+.cd-editor .token {
+  font-weight: normal !important;
+  font-style: normal !important;
+  background: transparent !important;
+}
+.cd-editor textarea {
+  caret-color: #f8f8f2 !important;
+  outline: none !important;
+}

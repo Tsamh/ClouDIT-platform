@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import logo from '@/assets/logo.png'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { SettingsModal } from '@/components/SettingsModal'
+import { QuotaCard } from '@/components/QuotaCard'
 import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
 import { useQuota } from '@/context/QuotaContext'
@@ -46,6 +47,7 @@ export function AppShell() {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const isMobile = useIsMobile()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)   // repli de la sidebar (PC)
 
   const nav = user?.role === 'admin' ? [...NAV, { id: 'admin' as Section, label: 'Administration', Icon: IcSettings }] : NAV
 
@@ -71,8 +73,12 @@ export function AppShell() {
     <aside
       className={isMobile ? undefined : 'cd-anim-left'}
       style={{
-        width: 280, flexShrink: 0, display: 'flex', flexDirection: 'column',
-        background: c.sidebar, borderRight: `1px solid ${c.border}`, transition: 'background 0.3s, transform 0.3s ease',
+        width: isMobile ? 280 : (collapsed ? 0 : 280),
+        minWidth: 0, flexShrink: 0, display: 'flex', flexDirection: 'column',
+        background: c.sidebar,
+        borderRight: !isMobile && collapsed ? 'none' : `1px solid ${c.border}`,
+        overflow: 'hidden',
+        transition: 'background 0.3s, transform 0.3s ease, width 0.3s cubic-bezier(0.22,0.61,0.36,1)',
         ...(isMobile
           ? {
               position: 'fixed', top: 0, left: 0, height: '100vh', zIndex: 300,
@@ -82,6 +88,7 @@ export function AppShell() {
           : { position: 'sticky', top: 0, height: '100vh' }),
       }}
     >
+      <div style={{ width: 280, display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ padding: '20px 16px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <button onClick={goHome} title="Accueil" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }} className="cd-btn">
           <img src={logo} alt="DIT" style={{ height: 32, objectFit: 'contain' }} />
@@ -111,39 +118,7 @@ export function AppShell() {
         ))}
       </nav>
 
-      {/* Quota d'executions : fenetre glissante de 24h */}
-      {quota && (
-        <div style={{ margin: '0 12px 10px', padding: '12px 14px', background: c.card, borderRadius: 12, border: `1px solid ${c.border}` }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 7 }}>
-            <span style={{ color: c.textPrimary, fontWeight: 700, fontSize: 12, flex: 1 }}>Exécutions (24h)</span>
-            <span style={{ color: quota.remaining === 0 ? '#e5615e' : c.textMuted, fontSize: 12, fontWeight: 600 }}>
-              {quota.used}/{quota.limit}
-            </span>
-          </div>
-          <div style={{ height: 6, borderRadius: 4, background: c.progressTrack, overflow: 'hidden' }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.min(100, (quota.used / Math.max(1, quota.limit)) * 100)}%`,
-                borderRadius: 4,
-                transition: 'width 0.4s ease, background 0.3s ease',
-                background:
-                  quota.remaining === 0
-                    ? '#e5615e'
-                    : quota.used / Math.max(1, quota.limit) >= 0.75
-                      ? '#f59e0b'
-                      : 'linear-gradient(90deg, #014753, #4eb8cc)',
-              }}
-            />
-          </div>
-          {quota.remaining === 0 && quota.retry_at && (
-            <p style={{ color: '#e5615e', fontSize: 11, margin: '7px 0 0', lineHeight: 1.4 }}>
-              Limite atteinte. Réessayez vers{' '}
-              {new Date(quota.retry_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
-            </p>
-          )}
-        </div>
-      )}
+      {quota && <div style={{ margin: '0 12px 10px' }}><QuotaCard /></div>}
 
       <div style={{ margin: '0 12px 12px', padding: 16, background: c.card, borderRadius: 12, border: `1px solid ${c.border}` }}>
         <p style={{ color: c.textPrimary, fontWeight: 700, fontSize: 13, margin: '0 0 4px' }}>Infrastructure GPU</p>
@@ -196,6 +171,7 @@ export function AppShell() {
           </div>
         )}
       </div>
+      </div>
     </aside>
   )
 
@@ -228,6 +204,29 @@ export function AppShell() {
       )}
 
       {sidebar}
+
+      {/* Bouton replier/afficher la sidebar (PC), qui suit le bord de la sidebar */}
+      {!isMobile && (
+        <button
+          onClick={() => setCollapsed((v) => !v)}
+          title={collapsed ? 'Afficher le menu' : 'Masquer le menu'}
+          aria-label={collapsed ? 'Afficher le menu' : 'Masquer le menu'}
+          style={{
+            position: 'fixed', top: 14, left: collapsed ? 10 : 290, zIndex: 260,
+            width: 30, height: 30, borderRadius: 8, border: `1px solid ${c.border}`,
+            background: c.sidebar, color: c.textMuted, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            transition: 'left 0.3s cubic-bezier(0.22,0.61,0.36,1), background 0.3s, transform 0.2s ease',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.08)' }}
+          onMouseLeave={(e) => { e.currentTarget.style.transform = 'none' }}
+        >
+          <span style={{ display: 'inline-flex', transform: collapsed ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform 0.3s ease' }}>
+            <IcChevron size={16} />
+          </span>
+        </button>
+      )}
 
       <main
         style={{ flex: 1, minWidth: 0, background: c.bg, transition: 'background 0.3s', paddingTop: isMobile ? 54 : 0 }}

@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useView } from '@/context/ViewContext'
 import { DARK, LIGHT } from '@/components/palette'
 import { GpuCard } from '@/components/GpuCard'
+import { QuotaCard } from '@/components/QuotaCard'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
 import { UploadPanel } from '@/components/UploadPanel'
 import { CodeWorkspace } from '@/pages/CodeWorkspace'
@@ -173,7 +174,10 @@ export function Dashboard() {
           <h1 className="cd-anim-left" style={h1}>Tableau de bord</h1>
           <h2 className="cd-anim-left cd-d1" style={h2}>État des GPU</h2>
           {gpuGrid}
-          <h2 className="cd-anim-right cd-d2" style={{ ...h2, marginTop: 28 }}>Mes exécutions</h2>
+          <div className="cd-anim-right cd-d2" style={{ marginTop: 28, maxWidth: 420 }}>
+            <QuotaCard />
+          </div>
+          <h2 className="cd-anim-right cd-d2" style={{ ...h2, marginTop: 16 }}>Mes exécutions</h2>
           {jobsTable()}
         </div>
       )}
