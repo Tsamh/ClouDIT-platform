@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '@/context/ThemeContext'
+import { useView } from '@/context/ViewContext'
 import { useCodeRun } from '@/context/CodeRunContext'
 import { useQuota } from '@/context/QuotaContext'
 import { DARK, LIGHT } from '@/components/palette'
@@ -11,6 +12,7 @@ import { JobStatusBadge } from '@/components/JobStatusBadge'
 import { JobOutputs } from '@/components/JobOutputs'
 import { ProgressBar } from '@/components/ProgressBar'
 import { IcSave, IcPlay, IcDownload } from '@/components/icons'
+import { formatDuration } from '@/lib/format'
 import {
   wsListFiles, wsReadFile, wsWriteFile, wsDeleteFile, wsUpload, wsRun, wsDownload,
 } from '@/lib/workspaceApi'
@@ -24,6 +26,7 @@ export function CodeWorkspace() {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
   const navigate = useNavigate()
+  const { setSection } = useView()
   const { refresh: refreshQuota } = useQuota()
 
   // L'etat de l'editeur et de l'execution vit dans CodeRunContext : il survit
@@ -38,7 +41,14 @@ export function CodeWorkspace() {
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [, setTick] = useState(0)
   const outputRef = useRef<HTMLDivElement>(null)
+  // Cache du contenu des fichiers : ouvrir un fichier deja visite est instantane
+  // (le contenu affiche est rafraichi en arriere-plan).
+  const cacheRef = useRef(new Map<string, { content: string; binary: boolean }>())
+  const selectedRef = useRef<string | null>(selected)
+  selectedRef.current = selected
 
   const refresh = () => {
     setLoading(true)
@@ -46,16 +56,40 @@ export function CodeWorkspace() {
   }
   useEffect(() => { refresh() }, [])
 
+  // Chronometre du panneau d'execution : la duree avance en direct.
+  const runActive = !!runJob && !['succeeded', 'failed', 'canceled'].includes(runJob.status)
+  useEffect(() => {
+    if (!runActive) return
+    const t = setInterval(() => setTick((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [runActive])
+
   const open = async (path: string) => {
     setError(null)
+    // Affichage immediat : selection tout de suite, cache si disponible.
+    setSelected(path)
+    setDirty(false)
+    const cached = cacheRef.current.get(path)
+    if (cached) {
+      setBinary(cached.binary)
+      setContent(cached.content)
+    } else {
+      setOpening(true)
+      setBinary(false)
+      setContent('')
+    }
     try {
       const data = await wsReadFile(path)
-      setSelected(path)
-      setBinary(data.binary)
-      setContent(data.content || '')
-      setDirty(false)
+      cacheRef.current.set(path, { content: data.content || '', binary: data.binary })
+      // Ne pas ecraser l'editeur si l'utilisateur a change de fichier entre-temps.
+      if (selectedRef.current === path) {
+        setBinary(data.binary)
+        setContent(data.content || '')
+      }
     } catch {
       setError('Lecture du fichier impossible')
+    } finally {
+      setOpening(false)
     }
   }
 
@@ -63,6 +97,7 @@ export function CodeWorkspace() {
     setSaving(true)
     try {
       await wsWriteFile(path, text)
+      cacheRef.current.set(path, { content: text, binary: false })
       setDirty(false)
       if (!files.includes(path)) refresh()
     } catch (e: any) {
@@ -105,6 +140,7 @@ export function CodeWorkspace() {
   const remove = async (path: string) => {
     try {
       await wsDeleteFile(path)
+      cacheRef.current.delete(path)
       if (selected === path) { setSelected(null); setContent(''); setBinary(false) }
       refresh()
     } catch {
@@ -122,6 +158,7 @@ export function CodeWorkspace() {
     try {
       if (freshText != null) {
         await wsWriteFile(entrypoint, freshText)
+        cacheRef.current.set(entrypoint, { content: freshText, binary: false })
         if (selected === entrypoint) { setContent(freshText); setDirty(false) }
       } else if (dirty && selected && !binary) {
         await wsWriteFile(selected, content)
@@ -144,6 +181,9 @@ export function CodeWorkspace() {
   const toolBtn = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: `1px solid ${c.border}`, background: c.card, color: c.textPrimary, cursor: 'pointer', fontSize: 13 } as const
 
   const editorArea = () => {
+    if (opening && selected && !cacheRef.current.get(selected)) {
+      return <div style={{ color: c.textMuted, fontSize: 13, padding: 40, textAlign: 'center' }}>Ouverture de {selected}...</div>
+    }
     if (!selected) {
       return <div style={{ color: c.textMuted, fontSize: 14, padding: 40, textAlign: 'center' }}>Sélectionnez un fichier à gauche, ou créez-en un pour commencer.</div>
     }
@@ -186,6 +226,13 @@ export function CodeWorkspace() {
 
   return (
     <div className="cd-page">
+      <button
+        className="cd-btn cd-anim-left"
+        onClick={() => setSection('home')}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: `1px solid ${c.border}`, color: c.textPrimary, borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 13, marginBottom: 12 }}
+      >
+        &larr; Accueil
+      </button>
       <h1 className="cd-anim-left" style={{ color: c.textPrimary, fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Code</h1>
       <p className="cd-anim-left cd-d1" style={{ color: c.textMuted, fontSize: 13, margin: '0 0 18px' }}>
         Votre espace de travail persistant : éditez du code, des notebooks (.ipynb) et vos datasets, puis exécutez sur le GPU.
@@ -219,6 +266,11 @@ export function CodeWorkspace() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
             <strong style={{ color: c.textPrimary, fontSize: 14 }}>Exécution</strong>
             <JobStatusBadge status={runJob.status} />
+            {runJob.started_at && (
+              <span style={{ color: c.textMuted, fontSize: 12 }}>
+                {formatDuration(runJob.started_at, runJob.finished_at)}
+              </span>
+            )}
             <div style={{ flex: 1 }} />
             <button className="cd-btn" style={{ ...toolBtn, background: c.card }} onClick={() => navigate(`/jobs/${runJob.id}`)}>Voir le détail</button>
           </div>

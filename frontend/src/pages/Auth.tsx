@@ -164,6 +164,9 @@ export function Auth() {
             <button type="submit" className="btn-create" disabled={loading}>
               {loading ? 'Envoi...' : 'Créer un compte'}
             </button>
+            <a href="#" className="mobile-switch" onClick={(e) => { e.preventDefault(); setActive(false); setMessage(null) }}>
+              Déjà un compte ? <strong>Se connecter</strong>
+            </a>
           </form>
         </div>
 
@@ -176,7 +179,7 @@ export function Auth() {
             <PasswordField value={loginPwd} onChange={setLoginPwd} placeholder="Mot de passe" />
             <a
               href="#"
-              onClick={(e) => { e.preventDefault(); setForgotStep('email') }}
+              onClick={(e) => { e.preventDefault(); setFEmail(identifier.includes('@') ? identifier.trim() : ''); setForgotStep('email') }}
               style={{ fontSize: 12, marginTop: 6 }}
             >
               Mot de passe oublié ?
@@ -185,6 +188,9 @@ export function Auth() {
               <p style={{ fontSize: 12, color: message.ok ? '#014753' : '#dc2626', margin: '8px 0 0', textAlign: 'center' }}>{message.text}</p>
             )}
             <button type="submit" disabled={loading}>{loading ? 'Connexion...' : 'Se connecter'}</button>
+            <a href="#" className="mobile-switch" onClick={(e) => { e.preventDefault(); setActive(true); setMessage(null) }}>
+              Pas encore de compte ? <strong>S'inscrire</strong>
+            </a>
           </form>
         </div>
 

@@ -232,3 +232,35 @@
     margin-bottom: 16px;
     border-radius: 6px;
 }
+
+
+/* ── Lien de bascule connexion/inscription (mobile uniquement) ── */
+.mobile-switch { display: none; }
+
+/* ── Responsive téléphone : panneau glissant remplacé par une bascule simple ── */
+@media (max-width: 700px) {
+    .signup-body { padding: 16px; }
+    .signup-container {
+        width: 100%;
+        min-height: auto;
+        border-radius: 18px;
+    }
+    .toggle-container { display: none; }
+    .form-container {
+        position: relative;
+        top: auto;
+        left: 0 !important;
+        width: 100% !important;
+        height: auto;
+        transform: none !important;
+        animation: none !important;
+    }
+    .signup-container .sign-up { display: none; opacity: 1; }
+    .signup-container .sign-in { display: block; }
+    .signup-container.active .sign-up { display: block; transform: none !important; }
+    .signup-container.active .sign-in { display: none; transform: none !important; }
+    .signup-container form { padding: 26px 20px; height: auto; }
+    .mobile-switch { display: block; margin-top: 14px; font-size: 13px; }
+    .mobile-switch strong { color: #014753; }
+    html.dark .mobile-switch strong { color: #4eb8cc; }
+}

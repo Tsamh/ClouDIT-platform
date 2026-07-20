@@ -9,12 +9,13 @@ import { useQuota } from '@/context/QuotaContext'
 import { useView } from '@/context/ViewContext'
 import type { Section } from '@/context/ViewContext'
 import { DARK, LIGHT } from '@/components/palette'
-import { IcDashboard, IcUpload, IcCode, IcList, IcChip, IcSettings, IcLogout, IcChevron } from '@/components/icons'
+import { IcDashboard, IcUpload, IcCode, IcList, IcChip, IcSettings, IcLogout, IcChevron, IcHome } from '@/components/icons'
 
 // Ossature applicative (charte DIT). La sidebar pilote la section affichee.
 // Responsive : sous 861px, la sidebar devient un tiroir ouvert par un bouton menu.
 // Le clic sur le logo mene a l'accueil (choix Charger des fichiers / Coder).
 const NAV: { id: Section; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
+  { id: 'home', label: 'Accueil', Icon: IcHome },
   { id: 'new', label: 'Nouveau calcul', Icon: IcUpload },
   { id: 'code', label: 'Code', Icon: IcCode },
   { id: 'dashboard', label: 'Tableau de bord', Icon: IcDashboard },

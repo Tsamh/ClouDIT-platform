@@ -186,3 +186,34 @@ html.dark .signup-container .social-icons a {
 html.dark .signup-container .social-icons a:hover {
   background-color: #2a2d38;
 }
+
+
+/* ── Champs de mot de passe stylisés (Paramètres + Mot de passe oublié) ── */
+.settings-pwd input,
+.forgot-card input {
+  width: 100%;
+  padding: 10px 40px 10px 13px;
+  border-radius: 9px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #111827;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.settings-pwd input:focus,
+.forgot-card input:focus {
+  border-color: #014753;
+  box-shadow: 0 0 0 3px rgba(1, 71, 83, 0.15);
+  background: #fff;
+}
+html.dark .settings-pwd input {
+  background: #2a2d38;
+  border-color: #374151;
+  color: #f0f4f8;
+}
+html.dark .settings-pwd input:focus {
+  border-color: #4eb8cc;
+  box-shadow: 0 0 0 3px rgba(78, 184, 204, 0.18);
+  background: #232631;
+}

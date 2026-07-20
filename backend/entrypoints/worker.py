@@ -133,12 +133,38 @@ class Worker:
             # limites fixees par l'admin, sinon defaut dynamique (machine partagee
             # equitablement entre les utilisateurs ayant une execution en cours).
             memory_mb, cpus = self._resources_for(job.owner_id)
+
+            # Battement de progression : pendant l'execution, la barre avance
+            # progressivement (10 -> 90) et l'interface voit le job vivre en direct.
+            import time as _time
+            run_started = _time.time()
+            last_beat = [0.0]
+
+            def _check_cancel() -> bool:
+                now = _time.time()
+                if now - last_beat[0] >= 3.0:
+                    last_beat[0] = now
+                    elapsed = now - run_started
+                    pct = min(90.0, 10.0 + 80.0 * elapsed / (elapsed + 90.0))
+                    try:
+                        current = self.jobs.get(job_id)
+                        if current and current.status == JobStatus.RUNNING:
+                            current.update_progress(pct)
+                            self.jobs.update(current)
+                            self.events.publish(
+                                TOPIC_JOB_EVENTS,
+                                make_job_event(current, EVENT_PROGRESS, f"Exécution en cours ({int(elapsed)} s)"),
+                            )
+                    except Exception:  # noqa: BLE001
+                        pass
+                return self._is_canceled(job_id)
+
             result = self.executor.run(
                 workspace_dir=workspace_dir,
                 entrypoint=entrypoint,
                 placement=placement,
                 max_runtime_seconds=job.resource_request.max_runtime_seconds,
-                should_cancel=lambda: self._is_canceled(job_id),
+                should_cancel=_check_cancel,
                 memory_mb=memory_mb,
                 cpus=cpus,
             )

@@ -157,6 +157,13 @@ export function Dashboard() {
 
       {section === 'new' && (
         <div className="cd-anim-left" style={{ maxWidth: 680, margin: '0 auto' }}>
+          <button
+            className="cd-btn"
+            onClick={() => setSection('home')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: `1px solid ${c.border}`, color: c.textPrimary, borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 13, marginBottom: 12 }}
+          >
+            &larr; Accueil
+          </button>
           <UploadPanel onSubmitted={(job) => { setJobs((p) => [job, ...p]); navigate(`/jobs/${job.id}`) }} />
         </div>
       )}

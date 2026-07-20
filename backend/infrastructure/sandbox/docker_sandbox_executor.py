@@ -58,7 +58,7 @@ with open(nb_path, encoding="utf-8") as handle:
 for cell in nb.get("cells", []):
     for output in cell.get("outputs", []) or []:
         if output.get("output_type") == "error":
-            tb = "\n".join(output.get("traceback", []))
+            tb = chr(10).join(output.get("traceback", []))
             print(tb, file=sys.stderr)
             sys.exit(1)
 sys.exit(0)
