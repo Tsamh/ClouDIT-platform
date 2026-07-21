@@ -26,7 +26,7 @@ def _password_problems(password: str) -> list[str]:
     """Regles de robustesse du mot de passe (memes criteres que le frontend)."""
     problems: list[str] = []
     if len(password) < 8:
-        problems.append("au moins 8 caracteres")
+        problems.append("au moins 8 caractères")
     if not re.search(r"[a-zA-Z]", password):
         problems.append("au moins une lettre")
     if not re.search(r"[A-Z]", password):
@@ -34,7 +34,7 @@ def _password_problems(password: str) -> list[str]:
     if not re.search(r"\d", password):
         problems.append("au moins un chiffre")
     if not re.search(r"[^a-zA-Z0-9]", password):
-        problems.append("au moins un caractere special")
+        problems.append("au moins un caractère spécial")
     return problems
 
 
@@ -51,18 +51,18 @@ class RegisterUser:
         if not _EMAIL_RE.match(email):
             raise ValidationError("Email invalide")
         if len(username) < 3:
-            raise ValidationError("Le pseudo doit contenir au moins 3 caracteres")
+            raise ValidationError("Le pseudo doit contenir au moins 3 caractères")
         problems = _password_problems(password or "")
         if problems:
             raise ValidationError("Mot de passe trop faible : " + " ; ".join(problems))
         if not Role.is_valid(role):
-            raise ValidationError("Role invalide")
+            raise ValidationError("Rôle invalide")
 
         # --- Unicite ---
         if self.users.get_by_email(email) is not None:
-            raise ConflictError("Cet email est deja utilise")
+            raise ConflictError("Cet email est déjà utilisé")
         if self.users.get_by_username(username) is not None:
-            raise ConflictError("Ce pseudo est deja utilise")
+            raise ConflictError("Ce pseudo est déjà utilisé")
 
         # --- Creation ---
         user = User(

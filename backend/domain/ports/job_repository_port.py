@@ -37,6 +37,16 @@ class JobRepositoryPort(ABC):
         ...
 
     @abstractmethod
+    def list_active_all(self) -> list[ComputeJob]:
+        """Tous les jobs non termines (administration / partage des ressources)."""
+        ...
+
+    @abstractmethod
+    def count_users_with_active_jobs(self) -> int:
+        """Nombre d'utilisateurs distincts ayant au moins un job actif."""
+        ...
+
+    @abstractmethod
     def count_active_by_owner(self, owner_id: str) -> int:
         """Nombre de jobs non termines d'un utilisateur (pour appliquer les quotas)."""
         ...

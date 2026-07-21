@@ -104,8 +104,17 @@ class AppConfig:
     sandbox_cpus: float = field(default_factory=lambda: float(_get("SANDBOX_CPUS", "1.0")))
     sandbox_memory_mb: int = field(default_factory=lambda: _get_int("SANDBOX_MEMORY_MB", 1024))
     sandbox_pids_limit: int = field(default_factory=lambda: _get_int("SANDBOX_PIDS_LIMIT", 256))
+    sandbox_shm_mb: int = field(default_factory=lambda: _get_int("SANDBOX_SHM_MB", 1024))
     sandbox_gpu: bool = field(default_factory=lambda: _get_bool("SANDBOX_GPU", False))
     sandbox_workdir: str = field(default_factory=lambda: _get("SANDBOX_WORKDIR", "/work"))
+
+    # --- E-mail (SMTP) : vide = notifications et mot de passe oublie desactives ---
+    smtp_host: str = field(default_factory=lambda: _get("SMTP_HOST", ""))
+    smtp_port: int = field(default_factory=lambda: _get_int("SMTP_PORT", 587))
+    smtp_user: str = field(default_factory=lambda: _get("SMTP_USER", ""))
+    smtp_password: str = field(default_factory=lambda: _get("SMTP_PASSWORD", ""))
+    smtp_from: str = field(default_factory=lambda: _get("SMTP_FROM", ""))
+    smtp_tls: bool = field(default_factory=lambda: _get_bool("SMTP_TLS", True))
 
     # --- Compte administrateur initial (cree par le bootstrap) ---
     admin_email: str = field(default_factory=lambda: _get("ADMIN_EMAIL", "admin@cloudit.dit"))

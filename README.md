@@ -13,6 +13,29 @@ Tailwind, theme clair/sombre, barre laterale a deux niveaux).
 
 ---
 
+## Fonctionnalites cles (version actuelle)
+
+- **Accueil** : deux volets (Charger des fichiers / Coder) ; clic sur le logo pour y revenir.
+- **Nouveau calcul** : televersement de scripts .py / notebooks .ipynb + fichiers de donnees.
+- **Code** : espace de travail persistant avec dossiers, editeur, notebooks executes
+  NATIVEMENT (sorties cellule par cellule comme Jupyter), suivi temps reel, fichiers
+  generes telechargeables, quota visible dans la sidebar.
+- **Quota** : 40 executions / 24h glissantes par utilisateur (pause 1h a la limite),
+  journal en base independant de la suppression des jobs.
+- **Administration** : recherche des inscrits, limites par utilisateur (executions/24h,
+  RAM, CPU — defauts DYNAMIQUES : ressources partagees entre utilisateurs actifs),
+  application a tous / retour aux defauts, executions en cours de tous.
+- **Compte** : parametres (pseudo, mot de passe avec ancien exige, notifications e-mail
+  de fin d'execution), mot de passe oublie par code e-mail (hache, 15 min, 5 essais).
+- **Robustesse mot de passe** : 8+ caracteres, lettre, majuscule, chiffre, special —
+  verifie en direct dans l'interface ET cote serveur.
+- **E-mails** : configurables via SMTP_* dans `.env` (vide = desactive).
+- **Interface responsive** (telephone) avec theme clair/sombre et animations.
+
+Deploiement production GPU : voir `DEPLOY.md`.
+
+---
+
 ## 1. Principes d'architecture
 
 - **Architecture hexagonale (ports et adaptateurs)** : le coeur metier (domaine) ne

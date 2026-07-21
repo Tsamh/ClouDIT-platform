@@ -5,9 +5,12 @@ import { useAuth } from '@/context/AuthContext'
 import { useView } from '@/context/ViewContext'
 import { DARK, LIGHT } from '@/components/palette'
 import { GpuCard } from '@/components/GpuCard'
+import { QuotaCard } from '@/components/QuotaCard'
 import { JobStatusBadge } from '@/components/JobStatusBadge'
 import { UploadPanel } from '@/components/UploadPanel'
 import { CodeWorkspace } from '@/pages/CodeWorkspace'
+import { Home } from '@/pages/Home'
+import { AdminPanel } from '@/pages/AdminPanel'
 import { createSocket } from '@/lib/socket'
 import { formatDate, formatDuration } from '@/lib/format'
 import { deleteJobs } from '@/lib/jobsApi'
@@ -18,14 +21,14 @@ import type { GpuDevice, Job } from '@/lib/types'
 export function Dashboard() {
   const { theme } = useTheme()
   const c = theme === 'dark' ? DARK : LIGHT
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { section, setSection } = useView()
   const navigate = useNavigate()
   const [gpus, setGpus] = useState<GpuDevice[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [, setTick] = useState(0)
 
-  // Selection d'executions (page "Mes executions") pour suppression en lot.
+  // Selection d'executions (page "Mes exécutions") pour suppression en lot.
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [confirmDel, setConfirmDel] = useState(false)
@@ -82,7 +85,7 @@ export function Dashboard() {
   const gpuGrid = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 cd-anim-left">
       {gpus.map((d, i) => <GpuCard key={d.global_id} device={d} delay={i * 0.06} />)}
-      {gpus.length === 0 && <p style={{ color: c.textMuted, fontSize: 13 }}>Aucun GPU detecte.</p>}
+      {gpus.length === 0 && <p style={{ color: c.textMuted, fontSize: 13 }}>Aucun GPU détecté.</p>}
     </div>
   )
 
@@ -90,24 +93,24 @@ export function Dashboard() {
     const selecting = selectable && selectMode
     const cols = selecting ? 7 : 6
     return (
-      <div className="cd-anim-right" style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="cd-anim-right cd-table-wrap" style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 12, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
           <thead>
             <tr>
               {selecting && (
                 <th style={{ ...th, width: 40 }}>
                   <input
                     type="checkbox"
-                    title="Tout selectionner"
+                    title="Tout sélectionner"
                     checked={allSelected}
                     onChange={toggleAll}
                     style={{ accentColor: c.accent, width: 15, height: 15, cursor: 'pointer' }}
                   />
                 </th>
               )}
-              <th style={th}>Point d'entree</th><th style={th}>Statut</th>
-              <th style={th}>Progression</th><th style={th}>Duree</th>
-              <th style={th}>Cree</th><th style={th}></th>
+              <th style={th}>Point d'entrée</th><th style={th}>Statut</th>
+              <th style={th}>Progression</th><th style={th}>Durée</th>
+              <th style={th}>Créé</th><th style={th}></th>
             </tr>
           </thead>
           <tbody>
@@ -133,11 +136,11 @@ export function Dashboard() {
                 <td style={td}>{Number(j.progress).toFixed(0)}%</td>
                 <td style={{ ...td, color: c.textMuted }}>{formatDuration(j.started_at, j.finished_at)}</td>
                 <td style={{ ...td, color: c.textMuted }}>{formatDate(j.created_at)}</td>
-                <td style={{ ...td, color: c.accent }}>{selecting ? '' : 'Details'}</td>
+                <td style={{ ...td, color: c.accent }}>{selecting ? '' : 'Détails'}</td>
               </tr>
             ))}
             {jobs.length === 0 && (
-              <tr><td style={{ ...td, color: c.textMuted }} colSpan={cols}>Aucune execution pour l'instant.</td></tr>
+              <tr><td style={{ ...td, color: c.textMuted }} colSpan={cols}>Aucune exécution pour l'instant.</td></tr>
             )}
           </tbody>
         </table>
@@ -146,29 +149,43 @@ export function Dashboard() {
   }
 
   if (section === 'code') return <CodeWorkspace />
+  if (section === 'home') return <Home />
 
   return (
-    <div style={{ padding: 28 }}>
+    <div className="cd-page">
+      {/* Garde stricte : la zone admin ne se rend JAMAIS pour un non-admin. */}
+      {section === 'admin' && user?.role === 'admin' && <AdminPanel />}
+
       {section === 'new' && (
-        <div className="cd-anim-up" style={{ maxWidth: 680, margin: '0 auto' }}>
+        <div className="cd-anim-left" style={{ maxWidth: 680, margin: '0 auto' }}>
+          <button
+            className="cd-btn"
+            onClick={() => setSection('home')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: `1px solid ${c.border}`, color: c.textPrimary, borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 13, marginBottom: 12 }}
+          >
+            &larr; Accueil
+          </button>
           <UploadPanel onSubmitted={(job) => { setJobs((p) => [job, ...p]); navigate(`/jobs/${job.id}`) }} />
         </div>
       )}
 
       {section === 'dashboard' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>Tableau de bord</h1>
-          <h2 className="cd-anim-up cd-d1" style={h2}>Etat des GPU</h2>
+          <h1 className="cd-anim-left" style={h1}>Tableau de bord</h1>
+          <h2 className="cd-anim-left cd-d1" style={h2}>État des GPU</h2>
           {gpuGrid}
-          <h2 className="cd-anim-up cd-d2" style={{ ...h2, marginTop: 28 }}>Mes executions</h2>
+          <div className="cd-anim-right cd-d2" style={{ marginTop: 28, maxWidth: 420 }}>
+            <QuotaCard />
+          </div>
+          <h2 className="cd-anim-right cd-d2" style={{ ...h2, marginTop: 16 }}>Mes exécutions</h2>
           {jobsTable()}
         </div>
       )}
 
       {section === 'executions' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>Mes executions</h1>
-          <div className="cd-anim-up cd-d1" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+          <h1 className="cd-anim-left" style={h1}>Mes exécutions</h1>
+          <div className="cd-anim-right cd-d1" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
             <button
               className="cd-btn"
               onClick={() => setSection('dashboard')}
@@ -197,7 +214,7 @@ export function Dashboard() {
                 onClick={toggleAll}
                 style={{ border: `1px solid ${c.border}`, background: 'none', color: c.textPrimary, borderRadius: 8, padding: '7px 12px', cursor: 'pointer', fontSize: 13 }}
               >
-                {allSelected ? 'Tout deselectionner' : 'Tout selectionner'}
+                {allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
               </button>
             )}
             <button
@@ -208,7 +225,7 @@ export function Dashboard() {
                 background: selectMode ? c.activeItem : c.card, color: c.textPrimary,
               }}
             >
-              {selectMode ? 'Annuler' : 'Selectionner'}
+              {selectMode ? 'Annuler' : 'Sélectionner'}
             </button>
           </div>
           {jobsTable(true)}
@@ -217,7 +234,7 @@ export function Dashboard() {
 
       {section === 'gpu' && (
         <div>
-          <h1 className="cd-anim-up" style={h1}>GPU</h1>
+          <h1 className="cd-anim-left" style={h1}>GPU</h1>
           {gpuGrid}
         </div>
       )}
@@ -234,11 +251,11 @@ export function Dashboard() {
             style={{ background: c.sidebar, border: `1px solid ${c.border}`, borderRadius: 14, padding: 24, width: 400, maxWidth: '90%' }}
           >
             <h3 style={{ color: c.textPrimary, fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>
-              Supprimer {selectedIds.length} execution{selectedIds.length > 1 ? 's' : ''} ?
+              Supprimer {selectedIds.length} exécution{selectedIds.length > 1 ? 's' : ''} ?
             </h3>
             <p style={{ color: c.textMuted, fontSize: 13, margin: '0 0 20px', lineHeight: 1.5 }}>
-              Cette action est definitive. Les executions encore en cours seront annulees puis supprimees.
-              La suppression ne restitue pas le quota d'executions.
+              Cette action est définitive. Les exécutions encore en cours seront annulées puis supprimées.
+              La suppression ne restitue pas le quota d'exécutions.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button className="cd-btn" onClick={() => setConfirmDel(false)} style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${c.border}`, background: 'none', color: c.textPrimary, cursor: 'pointer', fontSize: 13 }}>

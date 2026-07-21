@@ -89,6 +89,66 @@ body {
 /* Liens/elements avec transition douce. */
 .cd-link { transition: color 0.15s ease, opacity 0.15s ease; }
 
+/* Boutons avec effet "pop" au survol (Exécuter / Enregistrer dans Code). */
+.cd-btn-pop { transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease, box-shadow 0.18s ease; }
+.cd-btn-pop:hover {
+  transform: translateY(-2px) scale(1.06);
+  filter: brightness(1.1);
+  box-shadow: 0 6px 18px rgba(1, 71, 83, 0.35);
+}
+.cd-btn-pop:active { transform: scale(0.97); }
+
+/* Conteneur de page : marge interieure adaptative. */
+.cd-page { padding: 28px; }
+
+/* Tableaux : defilement horizontal sur petits ecrans. */
+.cd-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Accueil (clic sur le logo) : deux volets. */
+.cd-home {
+  display: flex;
+  gap: 22px;
+  max-width: 920px;
+  margin: 0 auto;
+}
+.cd-home-card {
+  flex: 1;
+  border-radius: 18px;
+  padding: 46px 30px;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.25s ease;
+}
+.cd-home-card:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 22px 48px rgba(1, 71, 83, 0.4);
+}
+.cd-home-card h2 { font-size: 20px; font-weight: 800; margin: 14px 0 10px; }
+.cd-home-card p { font-size: 13.5px; line-height: 1.65; margin: 0 0 18px; opacity: 0.92; }
+.cd-home-icon {
+  width: 76px; height: 76px; margin: 0 auto; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+}
+.cd-home-card:hover .cd-home-icon { transform: scale(1.12) rotate(-6deg); background: rgba(255, 255, 255, 0.24); }
+.cd-home-go {
+  display: inline-block; font-size: 13px; font-weight: 700;
+  padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.cd-home-card:hover .cd-home-go { background: rgba(255, 255, 255, 0.3); transform: translateX(4px); }
+
+/* ── Responsive telephone ── */
+@media (max-width: 860px) {
+  .cd-page { padding: 14px; }
+  .cd-home { flex-direction: column; gap: 14px; }
+  .cd-home-card { padding: 32px 22px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cd-anim-left, .cd-anim-right, .cd-anim-up { animation: none; }
   .cd-hover:hover, .cd-btn:hover { transform: none; }
@@ -125,4 +185,64 @@ html.dark .signup-container .social-icons a {
 }
 html.dark .signup-container .social-icons a:hover {
   background-color: #2a2d38;
+}
+
+
+/* ── Champs de mot de passe stylisés (Paramètres + Mot de passe oublié) ── */
+.settings-pwd input,
+.forgot-card input {
+  width: 100%;
+  padding: 10px 40px 10px 13px;
+  border-radius: 9px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #111827;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.settings-pwd input:focus,
+.forgot-card input:focus {
+  border-color: #014753;
+  box-shadow: 0 0 0 3px rgba(1, 71, 83, 0.15);
+  background: #fff;
+}
+html.dark .settings-pwd input {
+  background: #2a2d38;
+  border-color: #374151;
+  color: #f0f4f8;
+}
+html.dark .settings-pwd input:focus {
+  border-color: #4eb8cc;
+  box-shadow: 0 0 0 3px rgba(78, 184, 204, 0.18);
+  background: #232631;
+}
+
+
+/* ── Éditeur de code : couches textarea/pre STRICTEMENT identiques ── */
+.cd-editor,
+.cd-editor .cd-editor-layer,
+.cd-editor textarea,
+.cd-editor pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+  font-variant-ligatures: none !important;
+  font-feature-settings: normal !important;
+  text-rendering: auto !important;
+  tab-size: 4;
+  -moz-tab-size: 4;
+}
+/* Les thèmes Prism mettent certains tokens en gras/italique : cela change la
+   largeur des glyphes et désaligne la frappe. On neutralise. */
+.cd-editor .token {
+  font-weight: normal !important;
+  font-style: normal !important;
+  background: transparent !important;
+}
+.cd-editor textarea {
+  caret-color: #f8f8f2 !important;
+  outline: none !important;
 }

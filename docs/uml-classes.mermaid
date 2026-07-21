@@ -1,0 +1,164 @@
+%% ClouDIT - Diagramme de classes (architecture hexagonale simplifiee)
+classDiagram
+    direction LR
+
+    %% ===== DOMAINE : entites et objets-valeurs =====
+    class User {
+        +id: str
+        +email: str
+        +username: str
+        +password_hash: str
+        +role: Role
+        +is_admin: bool
+    }
+    class ComputeJob {
+        +id: str
+        +owner_id: str
+        +spec: JobSpec
+        +resource_request: ResourceRequest
+        +status: JobStatus
+        +progress: float
+        +placement: Placement
+        +result: dict
+        +mark_scheduled(p)
+        +mark_running()
+        +mark_succeeded(r)
+        +mark_failed(err)
+        +mark_canceled()
+    }
+    class GpuDevice {
+        +index: int
+        +node_id: str
+        +name: str
+        +total_memory_mb: int
+        +used_memory_mb: int
+        +utilization_percent: float
+    }
+    class JobSpec {
+        +job_type: str
+        +params: dict
+    }
+    class ResourceRequest {
+        +gpu_count: int
+        +min_vram_mb: int
+        +max_runtime_seconds: int
+    }
+    class Placement {
+        +node_id: str
+        +device_indices: tuple
+    }
+    class JobStatus {
+        <<enumeration>>
+        QUEUED
+        SCHEDULED
+        RUNNING
+        SUCCEEDED
+        FAILED
+        CANCELED
+    }
+    class JobPolicy {
+        +validate_submission(spec, req, actifs)
+        +execution_quota(horodatages, limite?)
+        +validate_execution_rate(horodatages)
+    }
+
+    ComputeJob *-- JobSpec
+    ComputeJob *-- ResourceRequest
+    ComputeJob o-- Placement
+    ComputeJob --> JobStatus
+    User "1" --> "0..*" ComputeJob : possede
+
+    %% ===== PORTS (interfaces du domaine) =====
+    class UserRepositoryPort { <<interface>> }
+    class JobRepositoryPort { <<interface>> }
+    class ExecutionLogPort { <<interface>> }
+    class UserLimitsPort { <<interface>> }
+    class JobQueuePort { <<interface>> }
+    class EventPublisherPort { <<interface>> }
+    class ArtifactStorePort { <<interface>> }
+    class GpuRegistryPort { <<interface>> }
+    class SchedulerPort { <<interface>> }
+    class CodeExecutorPort { <<interface>> }
+    class PasswordHasherPort { <<interface>> }
+    class TokenServicePort { <<interface>> }
+
+    %% ===== APPLICATION : cas d'utilisation =====
+    class RegisterUser { +execute(email, pseudo, mdp) }
+    class LoginUser { +execute(identifiant, mdp) }
+    class SubmitJob { +execute(owner, type, params, ressources) }
+    class ListJobs
+    class GetJob
+    class CancelJob
+    class DeleteJob { +execute(demandeur, job_id) }
+    class GetQuota { +execute(user) dict }
+    class WorkspaceService { +list/read/write/delete/snapshot() }
+    class AdminService {
+        +list_users(q)
+        +set_user_limits(id, limites)
+        +set_limits_for_all(limites)
+        +reset_limits()
+        +running_executions()
+        +dynamic_defaults()
+    }
+
+    RegisterUser --> UserRepositoryPort
+    RegisterUser --> PasswordHasherPort
+    LoginUser --> TokenServicePort
+    SubmitJob --> JobRepositoryPort
+    SubmitJob --> JobQueuePort
+    SubmitJob --> JobPolicy
+    SubmitJob --> ExecutionLogPort
+    SubmitJob --> UserLimitsPort
+    SubmitJob --> EventPublisherPort
+    GetQuota --> ExecutionLogPort
+    GetQuota --> UserLimitsPort
+    DeleteJob --> JobRepositoryPort
+    AdminService --> UserRepositoryPort
+    AdminService --> JobRepositoryPort
+    AdminService --> UserLimitsPort
+    WorkspaceService --> ArtifactStorePort
+
+    %% ===== INFRASTRUCTURE : adaptateurs =====
+    class PostgresUserRepository
+    class PostgresJobRepository
+    class PostgresExecutionLog
+    class PostgresUserLimits
+    class RedpandaJobQueue
+    class RedpandaEventPublisher
+    class MinioArtifactStore
+    class NvmlGpuRegistry
+    class SimulatedGpuRegistry
+    class SingleNodeScheduler
+    class ClusterScheduler
+    class DockerSandboxExecutor
+    class BcryptPasswordHasher
+    class JwtTokenService
+
+    UserRepositoryPort <|.. PostgresUserRepository
+    JobRepositoryPort <|.. PostgresJobRepository
+    ExecutionLogPort <|.. PostgresExecutionLog
+    UserLimitsPort <|.. PostgresUserLimits
+    JobQueuePort <|.. RedpandaJobQueue
+    EventPublisherPort <|.. RedpandaEventPublisher
+    ArtifactStorePort <|.. MinioArtifactStore
+    GpuRegistryPort <|.. NvmlGpuRegistry
+    GpuRegistryPort <|.. SimulatedGpuRegistry
+    SchedulerPort <|.. SingleNodeScheduler
+    SchedulerPort <|.. ClusterScheduler
+    CodeExecutorPort <|.. DockerSandboxExecutor
+    PasswordHasherPort <|.. BcryptPasswordHasher
+    TokenServicePort <|.. JwtTokenService
+
+    SingleNodeScheduler --> GpuRegistryPort
+    NvmlGpuRegistry ..> GpuDevice : produit
+
+    %% ===== COMPOSITION =====
+    class Container {
+        +submit_job()
+        +get_quota()
+        +delete_job()
+        +admin_service()
+        +code_executor()
+    }
+    Container ..> SubmitJob : fabrique
+    Container ..> AdminService : fabrique

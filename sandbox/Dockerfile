@@ -23,6 +23,8 @@ RUN pip install --no-cache-dir \
     seaborn \
     requests \
     nbconvert \
+    nbclient \
+    ipykernel \
     ipython
 
 # Utilisateur non-root + repertoire de travail lui appartenant.

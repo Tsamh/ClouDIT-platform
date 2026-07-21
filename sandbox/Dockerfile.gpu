@@ -23,6 +23,8 @@ RUN pip install --no-cache-dir \
     seaborn \
     requests \
     nbconvert \
+    nbclient \
+    ipykernel \
     ipython
 
 # Utilisateur non-root uid 1000 + repertoire de travail lui appartenant.
@@ -30,6 +32,9 @@ RUN pip install --no-cache-dir \
 RUN (useradd --uid 1000 --create-home sandbox 2>/dev/null || true) \
     && mkdir -p /work \
     && chown 1000:1000 /work
+
+# Pas de banniere NVIDIA dans la sortie des executions.
+ENTRYPOINT []
 
 WORKDIR /work
 USER 1000

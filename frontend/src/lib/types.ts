@@ -6,6 +6,7 @@ export interface User {
   username: string
   role: string
   created_at: string | null
+  notify_email?: boolean
 }
 
 export interface GpuDevice {
@@ -38,6 +39,26 @@ export interface ResourceRequest {
   max_runtime_seconds: number
 }
 
+export interface UserLimits {
+  max_executions_per_day: number | null
+  memory_mb: number | null
+  cpus: number | null
+}
+
+export interface AdminUser extends User {
+  limits: UserLimits | null
+  active_jobs: number
+}
+
+export interface AdminDefaults {
+  active_users: number
+  total_memory_mb: number
+  total_cpus: number
+  memory_mb_default: number
+  cpus_default: number
+  max_executions_default: number
+}
+
 export interface Quota {
   limit: number
   used: number
@@ -58,4 +79,8 @@ export interface Job {
   created_at: string
   started_at: string | null
   finished_at: string | null
+}
+
+export interface RunningJob extends Job {
+  username: string
 }

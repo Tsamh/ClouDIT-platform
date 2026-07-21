@@ -1,0 +1,50 @@
+%% ClouDIT - Diagramme de cas d'utilisation (representation Mermaid)
+%% Acteurs : Utilisateur (etudiant/chercheur DIT) et Administrateur.
+flowchart LR
+    subgraph Acteurs
+        U(("Utilisateur"))
+        A(("Administrateur"))
+    end
+
+    subgraph ClouDIT["Plateforme ClouDIT"]
+        UC1(["S'inscrire<br/>(mot de passe robuste)"])
+        UC2(["Se connecter (JWT)"])
+        UC3(["Televerser des fichiers<br/>(Nouveau calcul)"])
+        UC4(["Editer du code / notebooks<br/>dans l'espace de travail"])
+        UC5(["Lancer une execution<br/>sur le GPU"])
+        UC6(["Suivre l'execution<br/>en temps reel (WebSocket)"])
+        UC7(["Consulter les resultats<br/>(stdout / stderr / statut)"])
+        UC8(["Annuler une execution"])
+        UC9(["Supprimer des executions<br/>(selection / tout selectionner)"])
+        UC10(["Consulter l'etat des GPU"])
+        UC11(["Consulter son quota<br/>(40 exec / 24h)"])
+        UC12(["Verifier le quota<br/>et les limites"])
+        UC13(["Executer dans un<br/>conteneur isole (sandbox GPU)"])
+        UC14(["Gerer les utilisateurs<br/>(recherche, limites RAM/CPU/exec)"])
+        UC15(["Appliquer des limites a tous /<br/>revenir aux defauts dynamiques"])
+        UC16(["Voir les executions<br/>en cours de tous"])
+    end
+
+    U --> UC1
+    U --> UC2
+    U --> UC3
+    U --> UC4
+    U --> UC5
+    U --> UC6
+    U --> UC7
+    U --> UC8
+    U --> UC9
+    U --> UC10
+    U --> UC11
+
+    UC3 -. "include" .-> UC5
+    UC4 -. "include" .-> UC5
+    UC5 -. "include" .-> UC12
+    UC5 -. "include" .-> UC13
+    UC5 -. "include" .-> UC6
+
+    A --> UC2
+    A --> UC14
+    A --> UC15
+    A --> UC16
+    A -. "herite de" .- U

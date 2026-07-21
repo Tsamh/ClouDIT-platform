@@ -9,7 +9,7 @@ export function formatDate(iso?: string | null): string {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-// Duree d'execution : de started_at a finished_at ; si le job tourne encore
+// Durée d'exécution : de started_at a finished_at ; si le job tourne encore
 // (pas de finished_at), on mesure le temps ecoule jusqu'a maintenant.
 export function formatDuration(startedAt?: string | null, finishedAt?: string | null): string {
   if (!startedAt) return '—'

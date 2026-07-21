@@ -22,6 +22,7 @@ class User:
     password_hash: str
     role: str = Role.USER
     created_at: datetime | None = None
+    notify_email: bool = False
 
     @property
     def is_admin(self) -> bool:
@@ -35,4 +36,5 @@ class User:
             "username": self.username,
             "role": self.role,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "notify_email": self.notify_email,
         }

@@ -33,6 +33,36 @@ from domain.value_objects.placement import Placement
 logger = logging.getLogger("cloudit.sandbox")
 
 _MAX_LOG_CHARS = 64 * 1024  # on ne conserve que les derniers 64 Ko de logs
+_MAX_OUTPUT_FILE_BYTES = 20 * 1024 * 1024   # taille max d'un fichier genere recupere
+_MAX_OUTPUT_TOTAL_BYTES = 100 * 1024 * 1024  # taille max cumulee des fichiers generes
+
+_NB_RUNNER_NAME = "__cloudit_run_nb.py"
+# Execution NATIVE des notebooks : le .ipynb est execute tel quel (nbconvert
+# --execute), ses sorties (textes, tableaux, images) sont ecrites DANS le
+# notebook, qui est ensuite recupere et affiche cellule par cellule dans
+# l'interface. Une cellule en erreur (ex: chemin de dataset incorrect) fait
+# echouer l'execution avec le traceback complet.
+_NB_RUNNER_SOURCE = """import json, subprocess, sys
+
+nb_path = sys.argv[1]
+run = subprocess.run([
+    "jupyter", "nbconvert", "--to", "notebook", "--execute", "--inplace",
+    "--allow-errors", "--ExecutePreprocessor.timeout=-1", nb_path,
+])
+if run.returncode != 0:
+    sys.exit(run.returncode)
+
+with open(nb_path, encoding="utf-8") as handle:
+    nb = json.load(handle)
+
+for cell in nb.get("cells", []):
+    for output in cell.get("outputs", []) or []:
+        if output.get("output_type") == "error":
+            tb = chr(10).join(output.get("traceback", []))
+            print(tb, file=sys.stderr)
+            sys.exit(1)
+sys.exit(0)
+"""
 
 
 class DockerSandboxExecutor(CodeExecutorPort):
@@ -43,6 +73,7 @@ class DockerSandboxExecutor(CodeExecutorPort):
         cpus: float = 1.0,
         memory_mb: int = 1024,
         pids_limit: int = 256,
+        shm_mb: int = 1024,
         gpu: bool = False,
         pip_install: bool = False,
         workdir: str = "/work",
@@ -52,6 +83,7 @@ class DockerSandboxExecutor(CodeExecutorPort):
         self._cpus = cpus
         self._memory_mb = memory_mb
         self._pids_limit = pids_limit
+        self._shm_mb = shm_mb
         self._gpu = gpu
         self._pip_install = pip_install
         self._workdir = workdir
@@ -68,9 +100,8 @@ class DockerSandboxExecutor(CodeExecutorPort):
         """Construit la commande a executer selon le type de fichier et pip."""
         is_notebook = entrypoint.lower().endswith(".ipynb")
         if is_notebook:
-            # Convertit le notebook en script puis l'execute ; la sortie du notebook
-            # (print, resultats) est capturee sur stdout.
-            run = f"jupyter nbconvert --to script --stdout '{entrypoint}' | python -"
+            # Execution native du notebook via un petit lanceur injecte dans /work.
+            run = f"python {_NB_RUNNER_NAME} '{entrypoint}'"
         else:
             run = f"python '{entrypoint}'"
 
@@ -91,6 +122,8 @@ class DockerSandboxExecutor(CodeExecutorPort):
         placement: Placement,
         max_runtime_seconds: int,
         should_cancel: Callable[[], bool],
+        memory_mb: int | None = None,
+        cpus: float | None = None,
     ) -> dict:
         import docker
 
@@ -112,10 +145,18 @@ class DockerSandboxExecutor(CodeExecutorPort):
             image=self._image,
             command=command,
             runtime="nvidia" if self._gpu else None,
+            # Entrypoint neutralise : supprime la banniere des images NVIDIA (licence,
+            # version PyTorch...) qui polluait la sortie des executions.
+            entrypoint=[],
+            shm_size=f"{self._shm_mb}m",
+            ulimits=[
+                docker.types.Ulimit(name="memlock", soft=-1, hard=-1),
+                docker.types.Ulimit(name="stack", soft=67108864, hard=67108864),
+            ],
             working_dir=self._workdir,
             network_mode=self._network,
-            mem_limit=f"{self._memory_mb}m",
-            nano_cpus=int(self._cpus * 1_000_000_000),
+            mem_limit=f"{memory_mb or self._memory_mb}m",
+            nano_cpus=int((cpus or self._cpus) * 1_000_000_000),
             pids_limit=self._pids_limit,
             cap_drop=["ALL"],
             security_opt=["no-new-privileges:true"],
@@ -138,7 +179,16 @@ class DockerSandboxExecutor(CodeExecutorPort):
         stdout = ""
         stderr = ""
 
+        collected: dict[str, bytes] = {}
         try:
+            # Injection du lanceur de notebooks + releve des empreintes des fichiers
+            # d'entree (pour ne recuperer ensuite que les fichiers crees/modifies).
+            runner_path = os.path.join(workspace_dir, _NB_RUNNER_NAME)
+            if entrypoint.lower().endswith(".ipynb"):
+                with open(runner_path, "w", encoding="utf-8") as handle:
+                    handle.write(_NB_RUNNER_SOURCE)
+            input_digests = self._digests(workspace_dir)
+
             # Injection des fichiers du workspace dans /work (pas de montage hote).
             container.put_archive(self._workdir, self._make_tar(workspace_dir))
             container.start()
@@ -161,6 +211,13 @@ class DockerSandboxExecutor(CodeExecutorPort):
 
             stdout = self._logs(container, stdout=True)
             stderr = self._logs(container, stdout=False)
+
+            # Recuperation des fichiers CREES ou MODIFIES par l'execution (resultats,
+            # figures, notebook execute avec ses sorties...).
+            try:
+                collected = self._collect_outputs(container, input_digests)
+            except Exception:  # noqa: BLE001 - ne jamais faire echouer le job pour ca
+                logger.exception("Recuperation des fichiers generes impossible")
         finally:
             try:
                 container.remove(force=True)
@@ -174,7 +231,63 @@ class DockerSandboxExecutor(CodeExecutorPort):
             "timed_out": timed_out,
             "canceled": canceled,
             "device": placement.cuda_visible_devices,
+            "collected_files": collected,  # retire par le worker avant persistance
         }
+
+    @staticmethod
+    def _digests(src_dir: str) -> dict[str, str]:
+        """Empreintes SHA-256 des fichiers d'entree (chemins relatifs)."""
+        import hashlib
+
+        digests: dict[str, str] = {}
+        for root, _dirs, files in os.walk(src_dir):
+            for name in files:
+                path = os.path.join(root, name)
+                rel = os.path.relpath(path, src_dir).replace(os.sep, "/")
+                h = hashlib.sha256()
+                with open(path, "rb") as handle:
+                    for chunk in iter(lambda: handle.read(65536), b""):
+                        h.update(chunk)
+                digests[rel] = h.hexdigest()
+        return digests
+
+    def _collect_outputs(self, container, input_digests: dict[str, str]) -> dict[str, bytes]:
+        """Extrait de /work les fichiers nouveaux ou modifies (bornes en taille)."""
+        import hashlib
+
+        stream, _stat = container.get_archive(self._workdir)
+        buffer = io.BytesIO()
+        for chunk in stream:
+            buffer.write(chunk)
+            if buffer.tell() > 512 * 1024 * 1024:  # garde-fou global sur l'archive
+                logger.warning("Archive de sortie trop volumineuse : recuperation abandonnee")
+                return {}
+        buffer.seek(0)
+
+        collected: dict[str, bytes] = {}
+        total = 0
+        with tarfile.open(fileobj=buffer, mode="r") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    continue
+                rel = member.name.split("/", 1)[1] if "/" in member.name else member.name
+                if not rel or rel == _NB_RUNNER_NAME or "__pycache__" in rel or rel.startswith("."):
+                    continue
+                if member.size > _MAX_OUTPUT_FILE_BYTES:
+                    continue
+                extracted = tar.extractfile(member)
+                if extracted is None:
+                    continue
+                data = extracted.read()
+                digest = hashlib.sha256(data).hexdigest()
+                if input_digests.get(rel) == digest:
+                    continue  # fichier d'entree inchange
+                if total + len(data) > _MAX_OUTPUT_TOTAL_BYTES:
+                    logger.warning("Limite cumulee des fichiers generes atteinte")
+                    break
+                collected[rel] = data
+                total += len(data)
+        return collected
 
     @staticmethod
     def _logs(container, stdout: bool) -> str:

@@ -109,6 +109,24 @@ class PostgresJobRepository(JobRepositoryPort):
         with self.db.cursor() as cur:
             cur.execute("DELETE FROM jobs WHERE id = %s", (job_id,))
 
+    def list_active_all(self) -> list[ComputeJob]:
+        with self.db.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM jobs WHERE status = ANY(%s) ORDER BY created_at DESC",
+                (list(_ACTIVE_STATUSES),),
+            )
+            rows = cur.fetchall()
+        return [_row_to_job(r) for r in rows]
+
+    def count_users_with_active_jobs(self) -> int:
+        with self.db.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(DISTINCT owner_id) AS n FROM jobs WHERE status = ANY(%s)",
+                (list(_ACTIVE_STATUSES),),
+            )
+            row = cur.fetchone()
+        return int(row["n"]) if row else 0
+
     def count_active_by_owner(self, owner_id: str) -> int:
         with self.db.cursor() as cur:
             cur.execute(
