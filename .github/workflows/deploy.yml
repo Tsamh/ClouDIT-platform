@@ -1,0 +1,60 @@
+name: Deploiement GPU (Jetson)
+
+# Objectif : a chaque push sur la branche good_version, le Jetson recupere le code
+# (git pull) puis reconstruit et relance les images. Le job s'execute SUR le Jetson
+# grace a un runner auto-heberge (self-hosted), qui se connecte a GitHub en SORTANT :
+# aucun port a ouvrir sur le reseau du Jetson.
+#
+# Prerequis (voir .github/DEPLOYMENT.md) :
+#   - un runner auto-heberge installe sur le Jetson (dans le depot -> Settings > Actions) ;
+#   - les secrets du depot : GH_USERNAME, GH_TOKEN (PAT lecture), et DEPLOY_DIR (optionnel).
+
+on:
+  push:
+    branches: [good_version]
+  workflow_dispatch: {}   # permet aussi un declenchement manuel depuis l'onglet Actions
+
+# Empeche deux deploiements simultanes (les push rapproches se font en file).
+concurrency:
+  group: deploy-gpu
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted   # le runner installe sur le Jetson
+    timeout-minutes: 120   # le premier build GPU (image PyTorch) peut etre long
+    steps:
+      - name: Pull de good_version puis reconstruction des images
+        shell: bash
+        env:
+          GH_USERNAME: ${{ secrets.GH_USERNAME }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+          REPO: ${{ github.repository }}
+          BRANCH: good_version
+        run: |
+          set -euo pipefail
+
+          # Dossier de deploiement sur le Jetson (celui ou tournent deja les services).
+          DIR="${DEPLOY_DIR:-$HOME/cloudit}"
+          echo "==> Deploiement de '$BRANCH' dans : $DIR"
+          cd "$DIR"
+
+          # --- Recuperation du code (depot prive) ---
+          # Authentification EPHEMERE : le token n'est jamais ecrit dans .git/config.
+          AUTH_HEADER="AUTHORIZATION: basic $(printf '%s:%s' "$GH_USERNAME" "$GH_TOKEN" | base64 | tr -d '\n')"
+
+          git -c http.extraheader="$AUTH_HEADER" fetch --prune origin "$BRANCH"
+          git checkout "$BRANCH" 2>/dev/null || git checkout -b "$BRANCH" "origin/$BRANCH"
+          # Force la version exacte poussee. N'affecte PAS les fichiers ignores (.env, volumes).
+          git reset --hard "origin/$BRANCH"
+          echo "==> Version deployee : $(git rev-parse --short HEAD)"
+
+          # --- Reconstruction + relance (mode GPU / production) ---
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build 
+
+          # Nettoyage des couches d'images devenues inutiles (garde le disque du Jetson propre).
+          docker image prune -f
+
+          echo "==> Etat des services :"
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml ps

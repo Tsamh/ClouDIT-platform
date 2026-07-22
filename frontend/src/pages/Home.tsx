@@ -28,7 +28,7 @@ export function Home() {
           onClick={() => setSection('new')}
         >
           <div className="cd-home-icon"><IcUpload size={40} /></div>
-          <h2>Charger des fichiers</h2>
+          <h2>SALUT, Charger des fichiers</h2>
           <p>
             Téléversez votre script Python ou notebook avec vos donnees, et lancez
             le calcul sur le GPU en quelques clics.
