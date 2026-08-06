@@ -152,7 +152,7 @@ GPU/
 
 ```bash
 cd GPU
-cp .env.example .env          # optionnel : un .env de dev est deja fourni
+cp .env.example .env          # requis : renseignez ensuite vos propres secrets
 docker compose up -d --build
 docker compose logs -f bootstrap
 # Ouvrir : http://localhost
