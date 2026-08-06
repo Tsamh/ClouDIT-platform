@@ -12,6 +12,6 @@ dist/
 # Logs et divers
 *.log
 
-# Note : .env est fourni avec des valeurs de developpement pour un demarrage
-# immediat. En production, remplacez les secrets et ne versionnez pas vos secrets.
+# Ne versionnez jamais vos secrets : copiez .env.example en .env et renseignez
+# vos propres valeurs (voir README).
 .env
